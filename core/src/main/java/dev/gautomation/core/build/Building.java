@@ -6,8 +6,22 @@ package dev.gautomation.core.build;
  * @param x        canto superior esquerdo, em tiles
  * @param y        canto superior esquerdo, em tiles
  * @param rotation 0 = norte, 1 = leste, 2 = sul, 3 = oeste. Em 1 e 3 a largura e a altura da máquina trocam.
+ * @param paid     o que foi pago ao construir, e que volta ao remover. Vazio no sandbox; null em saves de
+ *                 antes deste campo (aí volta o custo atual da máquina)
  */
-public record Building(long id, String machine, int x, int y, int rotation) {
+public record Building(long id, String machine, int x, int y, int rotation, java.util.Map<String, Integer> paid) {
+
+    public Building {
+        if (paid != null) paid = java.util.Map.copyOf(paid);
+    }
+
+    public Building(long id, String machine, int x, int y, int rotation) {
+        this(id, machine, x, y, rotation, null);
+    }
+
+    public Building withPaid(java.util.Map<String, Integer> cost) {
+        return new Building(id, machine, x, y, rotation, cost);
+    }
 
     /** Largura ocupada no mapa, já considerando a rotação. */
     public int width(int machineWidth, int machineHeight) {

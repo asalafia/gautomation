@@ -9,6 +9,9 @@ import java.util.TreeMap;
  */
 public final class Avatar {
 
+    /** Meio lado do corpo do personagem, em tiles, para as colisões. */
+    public static final double RADIUS = 0.3;
+
     /** Velocidade, em tiles por segundo. */
     public static final double SPEED = 6.0;
     /** Distância máxima até o tile coletado à mão. */

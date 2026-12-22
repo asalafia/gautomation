@@ -7,6 +7,7 @@ public enum Rejection {
     BAD_ROTATION("Rotação inválida (use 0 a 3)"),
     OUT_OF_BOUNDS("Posição fora dos limites do mundo"),
     OCCUPIED("Já existe uma construção nesse lugar"),
+    AVATAR_IN_THE_WAY("Há um personagem nesse lugar"),
     CORE("O Núcleo Central ocupa esse lugar"),
     ROCK("Não dá para construir sobre rocha"),
     NEEDS_DEPOSIT("Essa máquina precisa ficar sobre uma jazida que ela consiga extrair"),

@@ -36,9 +36,11 @@ public record WorldState(int formatVersion, long tick, long seed, List<Building>
      *   <li>+ pesquisa e estoque do Núcleo. Mundos anteriores ficam com tudo pesquisado;</li>
      *   <li>+ personagens e chunks explorados. Mundos anteriores ganham explorado o entorno do Núcleo e das
      *       construções; os personagens nascem quando cada jogador entrar.</li>
+     *   <li>+ o que foi pago por cada construção ({@link Building#paid}). Nas anteriores fica null, e remover
+     *       devolve o custo atual da máquina, como antes.</li>
      * </ol>
      */
-    public static final int CURRENT_FORMAT = 7;
+    public static final int CURRENT_FORMAT = 8;
 
     public WorldState {
         buildings = buildings == null ? List.of() : List.copyOf(buildings);
@@ -101,6 +103,10 @@ public record WorldState(int formatVersion, long tick, long seed, List<Building>
         if (s.formatVersion() == 6) {
             // v6 não tinha personagens nem névoa: explored null faz o World revelar o que já foi construído
             s = new WorldState(7, s.tick(), s.seed(), s.buildings(), s.nextBuildingId(), s.states(), s.research(), null, null);
+        }
+        if (s.formatVersion() == 7) {
+            s = new WorldState(8, s.tick(), s.seed(), s.buildings(), s.nextBuildingId(), s.states(), s.research(),
+                    s.avatars(), s.explored());
         }
         return s;
     }

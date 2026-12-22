@@ -113,7 +113,12 @@ public final class World {
         if (!check.isOk()) return check;
         Map<String, Integer> cost = buildCost(machine);
         if (!research.missing(cost).isEmpty()) return BuildResult.rejected(Rejection.TOO_EXPENSIVE);
-        BuildResult r = buildings.place(map, machine, x, y, rotation);
+        Machine m = data.machines().get(machine);
+        Building probe = new Building(0, machine, x, y, rotation);
+        if (avatars.blocks(machine) && avatars.anyIn(x, y, probe.width(m.width(), m.height()), probe.height(m.width(), m.height()))) {
+            return BuildResult.rejected(Rejection.AVATAR_IN_THE_WAY);
+        }
+        BuildResult r = buildings.place(map, machine, x, y, rotation, cost);
         if (!r.isOk()) return r;
         research.spend(cost);
         factory.add(r.building());
@@ -139,7 +144,9 @@ public final class World {
         }
         Map<String, Integer> cost = buildCost(machine);
         if (!avatars.missing(playerId, cost).isEmpty()) return BuildResult.rejected(Rejection.TOO_EXPENSIVE);
-        BuildResult r = buildings.place(map, machine, x, y, rotation);
+        int w = probe.width(m.width(), m.height()), h = probe.height(m.width(), m.height());
+        if (avatars.blocks(machine) && avatars.anyIn(x, y, w, h)) return BuildResult.rejected(Rejection.AVATAR_IN_THE_WAY);
+        BuildResult r = buildings.place(map, machine, x, y, rotation, cost);
         if (!r.isOk()) return r;
         avatars.pay(playerId, cost);
         factory.add(r.building());
@@ -147,7 +154,10 @@ public final class World {
         return r;
     }
 
-    /** Remove pelo personagem: precisa estar ao alcance; o custo volta para a mochila (o que não couber, ao Núcleo). */
+    /**
+     * Remove pelo personagem: precisa estar ao alcance. O que foi pago e o que estava guardado na construção
+     * voltam para a mochila; o que não couber vai para o Núcleo.
+     */
     public BuildResult remove(long playerId, int x, int y) {
         if (!avatars.exists(playerId)) return BuildResult.rejected(Rejection.NO_AVATAR);
         Building b = buildings.at(x, y);
@@ -155,22 +165,32 @@ public final class World {
         Machine m = data.machines().get(b.machine());
         int w = m == null ? 1 : b.width(m.width(), m.height()), h = m == null ? 1 : b.height(m.width(), m.height());
         if (!unlockAll && !avatars.inReach(playerId, b.x(), b.y(), w, h)) return BuildResult.rejected(Rejection.OUT_OF_REACH);
+        Map<String, Integer> back = returned(b);
         BuildResult r = buildings.remove(x, y);
         if (!r.isOk()) return r;
         factory.remove(r.building());
-        avatars.refund(playerId, buildCost(r.building().machine()));
+        avatars.refund(playerId, back);
         emit(new WorldEvent.Removed(++eventSeq, r.building()));
         return r;
     }
 
-    /** Remove e devolve o custo da construção ao Núcleo (o que couber). */
+    /** Remove e devolve ao Núcleo (o que couber) o que foi pago e o que estava guardado na construção. */
     public BuildResult remove(int x, int y) {
+        Building b = buildings.at(x, y);
+        Map<String, Integer> back = b == null ? Map.of() : returned(b);
         BuildResult r = buildings.remove(x, y);
         if (!r.isOk()) return r;
         factory.remove(r.building());
-        research.refund(buildCost(r.building().machine()));
+        research.refund(back);
         emit(new WorldEvent.Removed(++eventSeq, r.building()));
         return r;
+    }
+
+    /** O que volta ao remover: o que foi pago (ou o custo atual, em saves antigos) mais o conteúdo. */
+    private Map<String, Integer> returned(Building b) {
+        Map<String, Integer> back = new java.util.TreeMap<>(b.paid() != null ? b.paid() : buildCost(b.machine()));
+        factory.salvage(b.id()).forEach((k, v) -> back.merge(k, v, Integer::sum));
+        return back;
     }
 
     /** O que construir a máquina custa agora: o custo dos dados, ou nada no modo sandbox. */

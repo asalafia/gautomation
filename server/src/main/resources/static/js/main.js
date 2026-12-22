@@ -567,6 +567,16 @@ function refreshToolButtons() {
 }
 
 /** Mesmas regras do servidor, para a prévia. O servidor decide de verdade. */
+/** Mesma regra do servidor: máquinas (menos esteiras e divisores) não vão sobre um personagem. */
+function avatarInTheWay(machineId, x, y, w, h) {
+  const role = (game.machines[machineId] || {}).role;
+  if (role === "belt" || role === "splitter") return false;
+  const r = 0.3;
+  const bodies = (game.avatars || []).map(a => [a.x, a.y]);
+  if (game.me && game.me.x !== undefined) bodies.push([game.me.x, game.me.y]);
+  return bodies.some(([ax, ay]) => ax + r > x && ax - r < x + w && ay + r > y && ay - r < y + h);
+}
+
 function placementProblem(machineId, x, y, w, h) {
   if (!machineUnlocked(machineId)) return "requer pesquisa";
   if (x <= 1 && x + w - 1 >= -1 && y <= 1 && y + h - 1 >= -1) return "Núcleo Central";
@@ -582,6 +592,7 @@ function placementProblem(machineId, x, y, w, h) {
     }
   }
   if (!onDeposit) return "precisa de jazida";
+  if (avatarInTheWay(machineId, x, y, w, h)) return "há um personagem no caminho";
   if (!inBuildReach(x, y, w, h)) return "longe demais do personagem";
   const missing = missingFor(machineId);
   return Object.keys(missing).length ? `faltam na mochila: ${costText(missing)}` : null;

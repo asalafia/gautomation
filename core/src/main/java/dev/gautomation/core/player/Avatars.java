@@ -20,7 +20,9 @@ import java.util.stream.IntStream;
 /**
  * Os personagens do mundo: movimento, coleta à mão, mochila e as trocas com o Núcleo e as construções.
  * <ul>
- *   <li>O personagem anda em qualquer terreno menos rocha, e por cima das construções.</li>
+ *   <li>O personagem tem um corpo de {@link Avatar#RADIUS} tile e não atravessa rocha, máquinas nem o Núcleo;
+ *       passa por cima de esteiras e divisores. Se uma construção acabar em cima dele (saves antigos), ele
+ *       consegue sair. Não se constrói uma máquina sobre um personagem.</li>
  *   <li>Coletar à mão leva o tempo da receita de coleta (menos com {@code extraction_speed}) e continua
  *       enquanto o jogador segura, o tile estiver ao alcance e houver espaço na mochila.</li>
  *   <li>A mochila tem capacidade em itens ({@link Avatar#BASE_CAPACITY}, mais com {@code backpack_capacity}).</li>
@@ -69,7 +71,7 @@ public final class Avatars {
         for (int r = 0; r < 20; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 int tx = dx, ty = Buildings.CORE_HALF + 2 + r;
-                if (walkable(tx + 0.5, ty + 0.5)) return new double[]{tx + 0.5, ty + 0.5};
+                if (free(tx + 0.5, ty + 0.5)) return new double[]{tx + 0.5, ty + 0.5};
             }
         }
         return new double[]{0.5, Buildings.CORE_HALF + 2.5};
@@ -243,8 +245,9 @@ public final class Avatars {
             if (a.dx != 0 || a.dy != 0) {
                 double len = Math.hypot(a.dx, a.dy);
                 double mx = a.dx / Math.max(1, len) * step, my = a.dy / Math.max(1, len) * step;
-                if (walkable(a.x + mx, a.y)) a.x += mx;   // um eixo de cada vez: desliza junto à rocha
-                if (walkable(a.x, a.y + my)) a.y += my;
+                boolean stuck = !free(a.x, a.y);
+                if (stuck || free(a.x + mx, a.y)) a.x += mx;   // um eixo de cada vez: desliza junto aos obstáculos
+                if (stuck || free(a.x, a.y + my)) a.y += my;
             }
             if (a.collecting != null) collectTick(a);
             int cx = Math.floorDiv((int) Math.floor(a.x), Chunk.SIZE), cy = Math.floorDiv((int) Math.floor(a.y), Chunk.SIZE);
@@ -288,10 +291,38 @@ public final class Avatars {
         return null;
     }
 
-    private boolean walkable(double x, double y) {
-        int tx = (int) Math.floor(x), ty = (int) Math.floor(y);
+    /** Se o corpo do personagem cabe com o centro em (x, y). */
+    private boolean free(double x, double y) {
+        double r = Avatar.RADIUS;
+        int x0 = (int) Math.floor(x - r), x1 = (int) Math.floor(x + r);
+        int y0 = (int) Math.floor(y - r), y1 = (int) Math.floor(y + r);
+        for (int ty = y0; ty <= y1; ty++) {
+            for (int tx = x0; tx <= x1; tx++) if (!walkableTile(tx, ty)) return false;
+        }
+        return true;
+    }
+
+    private boolean walkableTile(int tx, int ty) {
         Chunk c = world.map().chunkAtTile(tx, ty);
-        return c.terrainAt(Math.floorMod(tx, Chunk.SIZE), Math.floorMod(ty, Chunk.SIZE)) != Terrain.ROCHA;
+        if (c.terrainAt(Math.floorMod(tx, Chunk.SIZE), Math.floorMod(ty, Chunk.SIZE)) == Terrain.ROCHA) return false;
+        if (Math.abs(tx) <= Buildings.CORE_HALF && Math.abs(ty) <= Buildings.CORE_HALF) return false;
+        var b = world.buildings().at(tx, ty);
+        return b == null || !blocks(b.machine());
+    }
+
+    /** Se a construção barra o personagem: tudo menos esteiras e divisores. */
+    public boolean blocks(String machine) {
+        var m = world.data().machines().get(machine);
+        return m != null && !"belt".equals(m.role()) && !"splitter".equals(m.role());
+    }
+
+    /** Se algum personagem encosta no retângulo de tiles. */
+    public boolean anyIn(int x, int y, int w, int h) {
+        double r = Avatar.RADIUS;
+        for (Avatar a : avatars.values()) {
+            if (a.x + r > x && a.x - r < x + w && a.y + r > y && a.y - r < y + h) return true;
+        }
+        return false;
     }
 
     private static boolean nearCore(Avatar a) {

@@ -257,4 +257,100 @@ class AvatarTest {
         assertTrue(old.isVisible(Math.floorDiv(900, Chunk.SIZE), Math.floorDiv(900, Chunk.SIZE)));
         assertTrue(old.avatars().views().isEmpty());
     }
+
+    /** Um trecho onde cabe uma máquina {@code machine} 3 tiles a leste de um caminho livre de 7 tiles. */
+    static int[] corridor(World w, String machine) {
+        for (int y = 6; y < 60; y++) {
+            for (int x = 6; x < 60; x++) {
+                boolean clear = true;
+                for (int i = 0; i < 7; i++) clear &= !rock(w, x + i, y) && w.buildings().at(x + i, y) == null;
+                if (clear && w.buildings().check(w.map(), machine, x + 3, y, 0).isOk()) return new int[]{x, y};
+            }
+        }
+        throw new AssertionError("sem lugar");
+    }
+
+    @Test
+    void machinesBlockTheAvatarButBeltsDoNot() {
+        World w = researched();
+        int[] c = corridor(w, "fornalha");
+        w.avatars().give(ANA, "minerio_ferro", 20);
+        w.avatars().give(ANA, "madeira", 20);
+        w.avatars().teleport(ANA, c[0] + 0.5, c[1] + 0.5);
+        assertTrue(w.place(ANA, "fornalha", c[0] + 3, c[1], 0).isOk());
+        w.move(ANA, 1, 0);
+        ticks(w, 20);
+        assertEquals(c[0] + 3 - Avatar.RADIUS, w.avatar(ANA).x(), 0.11, "para encostado na fornalha");
+
+        assertTrue(w.remove(ANA, c[0] + 3, c[1]).isOk());
+        assertTrue(w.place(ANA, "esteira", c[0] + 3, c[1], 1).isOk());
+        ticks(w, 10);
+        assertTrue(w.avatar(ANA).x() > c[0] + 4, "passa por cima da esteira: " + w.avatar(ANA).x());
+    }
+
+    @Test
+    void cannotBuildOnTopOfAnAvatarButCanWalkOutOfOne() {
+        World w = researched();
+        int[] c = corridor(w, "fornalha");
+        w.avatars().give(ANA, "minerio_ferro", 20);
+        w.avatars().give(ANA, "madeira", 20);
+        w.avatars().teleport(ANA, c[0] + 3.5, c[1] + 0.5);
+        assertEquals(Rejection.AVATAR_IN_THE_WAY, w.place(ANA, "fornalha", c[0] + 3, c[1], 0).rejection());
+        assertTrue(w.place(ANA, "esteira", c[0] + 3, c[1], 0).isOk(), "esteira pode, o personagem passa por cima");
+        assertTrue(w.remove(ANA, c[0] + 3, c[1]).isOk());
+
+        // fornalha construída em cima dele (como num save antigo): ele consegue sair
+        w.avatars().teleport(ANA, c[0] + 0.5, c[1] + 0.5);
+        assertTrue(w.place(ANA, "fornalha", c[0] + 3, c[1], 0).isOk());
+        w.avatars().teleport(ANA, c[0] + 3.5, c[1] + 0.5);
+        w.move(ANA, -1, 0);
+        ticks(w, 20);
+        assertTrue(w.avatar(ANA).x() < c[0] + 3 - Avatar.RADIUS, "saiu: " + w.avatar(ANA).x());
+    }
+
+    @Test
+    void removingGivesBackWhatWasPaidAndWhatWasInside() {
+        World w = researched();
+        int[] coal = depositTile(w, "jazida_carvao");
+        w.avatars().teleport(ANA, coal[0] + 4.5, coal[1] + 0.5);
+        w.avatars().give(ANA, "minerio_ferro", 10);
+        w.avatars().give(ANA, "madeira", 5);
+        w.avatars().give(ANA, "carvao", 7);
+        Building miner = w.place(ANA, "mineradora", coal[0], coal[1], 0).building();
+        assertEquals(Map.of("minerio_ferro", 10, "madeira", 5), miner.paid());
+        assertEquals(7, w.refuel(ANA, miner.id(), "carvao", 7).count());
+        assertEquals(Map.of(), w.avatar(ANA).backpack());
+
+        assertTrue(w.remove(ANA, coal[0], coal[1]).isOk());
+        Map<String, Integer> back = w.avatar(ANA).backpack();
+        assertEquals(10, back.get("minerio_ferro"));
+        assertEquals(5, back.get("madeira"));
+        assertEquals(7, back.get("carvao"), "o combustível guardado volta");
+    }
+
+    @Test
+    void sandboxBuildingsGiveNothingBackWhenRemovedLater() {
+        World w = researched();
+        w.setUnlockAll(true);
+        int[] c = corridor(w, "fornalha");
+        w.avatars().teleport(ANA, c[0] + 0.5, c[1] + 0.5);
+        Building f = w.place(ANA, "fornalha", c[0] + 3, c[1], 0).building();
+        assertEquals(Map.of(), f.paid(), "de graça no sandbox");
+        w.setUnlockAll(false);
+        assertTrue(w.remove(ANA, c[0] + 3, c[1]).isOk());
+        assertEquals(Map.of(), w.avatar(ANA).backpack(), "não devolve o que não foi pago");
+    }
+
+    @Test
+    void oldSaveBuildingsStillGiveBackTheirCost() {
+        World w = researched();
+        int[] c = corridor(w, "fornalha");
+        WorldState s = w.snapshot();
+        Building legacy = new Building(s.nextBuildingId(), "fornalha", c[0] + 3, c[1], 0);   // sem paid
+        w.restore(new WorldState(s.formatVersion(), s.tick(), s.seed(), List.of(legacy), s.nextBuildingId() + 1,
+                s.states(), s.research(), s.avatars(), s.explored()));
+        w.avatars().teleport(ANA, c[0] + 0.5, c[1] + 0.5);
+        assertTrue(w.remove(ANA, c[0] + 3, c[1]).isOk());
+        assertEquals(Map.of("minerio_ferro", 5, "madeira", 5), w.avatar(ANA).backpack());
+    }
 }

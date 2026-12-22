@@ -61,8 +61,11 @@ receitas de mineração dizem quais jazidas). Só se constrói o que já foi pes
 
 **Custo de construção:** cada máquina tem um `cost` em `machines.json` (material → quantidade), pago com a
 **mochila do personagem** de quem constrói (veja Personagem). Sem material, o servidor recusa com `TOO_EXPENSIVE`;
-longe demais do personagem, com `OUT_OF_REACH`. Remover devolve o custo inteiro à mochila (o que não couber vai ao
-Núcleo). No sandbox (`gautomation.unlock-all`) construir é de graça e sem limite de alcance. As máquinas do início custam só o que se coleta à mão (minério, carvão, madeira); as
+longe demais do personagem, com `OUT_OF_REACH`; sobre um personagem, com `AVATAR_IN_THE_WAY` (esteiras e
+divisores podem). Cada construção guarda o que foi pago (`paid`), e remover devolve isso à mochila, junto com
+o que estava guardado nela: insumos, produtos e combustível das máquinas (e os insumos do ciclo em andamento),
+o conteúdo dos baús e os itens nas esteiras e divisores. O que não couber vai ao Núcleo; fluidos se perdem.
+Construções do sandbox não devolvem custo; as de saves anteriores ao formato 8 devolvem o custo atual. No sandbox (`gautomation.unlock-all`) construir é de graça e sem limite de alcance. As máquinas do início custam só o que se coleta à mão (minério, carvão, madeira); as
 seguintes, placas, engrenagens, circuitos e assim por diante. O validador confere que toda máquina pode ser
 paga (erro `maquina-impagavel`) e que o custo já é produzível quando a pesquisa que a libera termina
 (aviso `custo-de-construcao-fora-dos-requisitos`). O navegador mostra o custo no botão e na prévia, e apaga
@@ -180,7 +183,8 @@ A pesquisa é do mundo, compartilhada por todos (`core/.../research/Research.jav
 Cada jogador tem um personagem (`core/.../player/`), que nasce ao lado do Núcleo e fica salvo com o mundo
 (posição e mochila; formato 7 do save). É ele quem sustenta o começo do jogo, antes de haver automação.
 
-- **Andar:** WASD ou setas, 6 tiles/s, em qualquer terreno menos rocha, por cima das construções. A câmera segue o
+- **Andar:** WASD ou setas, 6 tiles/s. Rocha, máquinas e o Núcleo barram o personagem; esteiras e divisores
+  não. Se uma construção acabar em cima dele, ele consegue sair. A câmera segue o
   personagem (F liga e desliga; arrastar o mapa solta). O servidor calcula a posição; o navegador só manda a direção.
 - **Coletar à mão:** segurando o clique numa jazida a até 2,5 tiles. Cada item leva o tempo da receita de coleta
   (2 s; menos com `extraction_speed`) e vai para a mochila.

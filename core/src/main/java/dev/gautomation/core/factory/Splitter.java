@@ -18,6 +18,10 @@ final class Splitter extends Entity {
 
     private final ArrayDeque<String> buffer = new ArrayDeque<>(BUFFER);
     private final boolean priority;
+
+    java.util.List<String> buffered() {
+        return java.util.List.copyOf(buffer);
+    }
     private int next;
 
     Splitter(Factory f, Building b, Machine m) {

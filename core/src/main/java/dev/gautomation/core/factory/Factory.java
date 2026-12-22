@@ -259,6 +259,34 @@ public final class Factory {
         return Math.round(v * 100) / 100.0;
     }
 
+    /**
+     * Itens sólidos guardados numa construção, para devolver ao jogador que a remove: insumos, produtos e
+     * combustível das máquinas (e os insumos do ciclo em andamento, que ainda não viraram produto), o
+     * conteúdo de baús, e os itens em esteiras e divisores. Fluidos se perdem.
+     */
+    public Map<String, Integer> salvage(long id) {
+        Map<String, Integer> out = new java.util.TreeMap<>();
+        Entity e = entities.get(id);
+        java.util.function.BiConsumer<String, Integer> add = (k, v) -> {
+            if (v != null && v > 0 && e.isSolid(k)) out.merge(k, v, Integer::sum);
+        };
+        switch (e) {
+            case Producer p -> {
+                p.inputs().forEach(add);
+                p.outputs().forEach(add);
+                p.fuel().forEach(add);
+                if (p.running() && p.recipe() != null) p.recipe().inputs().forEach(add);
+            }
+            case Storage s -> s.contents().forEach(add);
+            case Belt b -> b.items().forEach(i -> add.accept(i.item(), 1));
+            case Splitter s -> s.buffered().forEach(i -> add.accept(i, 1));
+            case Generator g -> g.fuel().forEach(add);
+            case null -> { }
+            default -> { }
+        }
+        return out;
+    }
+
     /** Máximo levado ao Núcleo por pedido. */
     public static final int TAKE_LIMIT = 100;
 

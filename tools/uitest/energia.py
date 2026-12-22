@@ -68,9 +68,13 @@ try:
         check(ui.place("montadora_1", 9, 2) and "sem energia" not in ui.last_hint, "montadora dentro da área")
         check(ui.place("acumulador", 6, 0) and "fora da área" not in ui.last_hint, "acumulador dentro da área")
         pg.keyboard.press("Escape")
-        pg.keyboard.down("d"); time.sleep(1.6); pg.keyboard.up("d")
+        pg.keyboard.down("d"); time.sleep(1.0); pg.keyboard.up("d")
         time.sleep(0.8)
-        check(ui.ev("game.me.x") > 8, "o personagem anda para leste com D")
+        check(abs(ui.ev("game.me.x") - 2.7) < 0.15, "o tanque barra o personagem (para em x=2,7)")
+        pg.keyboard.down("s"); time.sleep(0.7); pg.keyboard.up("s")      # contorna o tanque pelo sul
+        pg.keyboard.down("d"); time.sleep(1.4); pg.keyboard.up("d")
+        time.sleep(0.8)
+        check(ui.ev("game.me.x") > 8, "contornando, o personagem anda para leste com D")
         check(ui.place("montadora_1", 14, 6, shot="12-montadora-preview.png") and "sem energia aqui" in ui.last_hint,
               "montadora longe: prévia avisa sem energia")
         check(ui.place("poste", 15, 2) and "liga a 1 poste" in ui.last_hint, "segundo poste liga ao primeiro")

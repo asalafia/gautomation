@@ -82,6 +82,10 @@ final class Producer extends Entity {
         return extractor;
     }
 
+    boolean running() {
+        return running;
+    }
+
     Recipe recipe() {
         return recipe;
     }
