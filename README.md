@@ -122,6 +122,10 @@ No tier 4, o **Gerador a Combustível** (pesquisa Gerador a Combustível, depois
 Turbina a Gás): 2x2, gera 3000 kW e queima 1 de combustível refinado por segundo a plena carga. É o
 mais forte por tile; o combustível é disputado com o plasma e a fusão.
 
+No tier 5, a **Usina de Fusão** (pesquisa Usina de Fusão, depois de Núcleo de Fusão): 4x4, gera
+30 MW e queima Núcleos de Fusão, que chegam por esteira ou pela mochila. Cada núcleo dá 5 minutos a
+plena carga. O Reator de Fusão continua sendo quem fabrica os núcleos (e consome 3 MW para isso).
+
 - **Quem usa energia:** as máquinas com `power` (kW) em `machines.json`. São a Montadora I e II, as
   refinarias, a planta química, o eletrolisador, as mineradoras II e III, as câmaras de plasma e
   quântica e o reator de fusão. A mineradora e a fornalha do começo, as esteiras, os tubos, os baús e o

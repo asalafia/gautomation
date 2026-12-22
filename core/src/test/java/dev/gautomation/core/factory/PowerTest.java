@@ -278,4 +278,37 @@ class PowerTest {
             assertTrue(perTile > m.power() / (m.width() * m.height()), "mais forte por tile que " + other);
         }
     }
+
+    @Test
+    void fusionPlantBurnsCoresBroughtByHandOrBelt() {
+        World w = powered();
+        List<Building> b = placeLayout(w, 64,
+                new FactoryTest.Piece("usina_fusao", 0, 0, 0),
+                new FactoryTest.Piece("poste", 4, 1, 0),
+                new FactoryTest.Piece("montadora_1", 5, 0, 0),
+                new FactoryTest.Piece("esteira", 1, 4, 0));   // aponta para o norte, para dentro da usina
+        Generator plant = entity(w, b.get(0), Generator.class);
+        Producer assembler = entity(w, b.get(2), Producer.class);
+        assertNull(w.factory().setRecipe(b.get(2).id(), "engrenagem"));
+        feedGears(assembler);
+        run(w, 0.2);
+        assertEquals(Status.NO_POWER, assembler.status(), "usina sem núcleo");
+        assertEquals(Status.NO_FUEL, plant.status());
+
+        assertEquals(1, w.factory().refuel(b.get(0).id(), "nucleo_fusao", 1), "abastecida à mão");
+        assertEquals(-1, w.factory().refuel(b.get(0).id(), "carvao", 1), "carvão não serve");
+        for (int i = 0; i < Factory.TICKS_PER_SECOND; i++) {
+            feedGears(assembler);
+            w.tick();
+        }
+        assertEquals(Status.WORKING, assembler.status());
+        assertEquals(150.0 / 30000, plant.load(), 1e-9);
+        // 300 s a plena carga (+10% de eficiência): a 1/200 da carga, um núcleo dura horas
+        assertTrue(plant.fuelSeconds() > 300, "núcleo guardado: " + plant.fuelSeconds() + " s");
+
+        Belt belt = entity(w, b.get(3), Belt.class);
+        assertTrue(belt.insert("nucleo_fusao", null));
+        run(w, 2);
+        assertEquals(1, plant.fuel().getOrDefault("nucleo_fusao", 0), "o núcleo da esteira entrou na usina");
+    }
 }

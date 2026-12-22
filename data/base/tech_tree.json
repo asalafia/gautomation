@@ -141,5 +141,9 @@
   { "id": "fusao", "name": "Núcleo de Fusão", "tier": 5, "category": "objetivo", "requires": ["quantico", "esteiras_expressas"],
     "cost": { "material_quantico": 100, "combustivel_refinado": 500 },
     "unlocks": { "machines": ["reator_fusao"], "recipes": ["nucleo_fusao"] },
-    "description": "Objetivo final: entregar Núcleos de Fusão no Núcleo Central conclui o nível 5." }
+    "description": "Objetivo final: entregar Núcleos de Fusão no Núcleo Central conclui o nível 5." },
+  { "id": "usina_fusao", "name": "Usina de Fusão", "tier": 5, "category": "energia",
+    "requires": ["fusao"], "cost": { "nucleo_fusao": 10, "processador": 200 },
+    "unlocks": { "machines": ["usina_fusao"] },
+    "description": "A energia final: queima Núcleos de Fusão e gera mais que dezenas de geradores juntos." }
 ]

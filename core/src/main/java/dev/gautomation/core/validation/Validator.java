@@ -394,10 +394,14 @@ public final class Validator {
                 if (r.resource() != null) usedResources.add(r.resource());
             });
             d.techs().values().forEach(t -> consumed.addAll(t.cost().keySet()));
+            d.machines().values().forEach(m -> {
+                consumed.addAll(m.fuel().keySet());
+                consumed.addAll(m.cost().keySet());
+            });
             for (Material m : d.materials().values()) {
                 if (!m.finalProduct() && !consumed.contains(m.id())) {
                     issues.add(Issue.warning("material-sem-uso", "Material '" + m.id()
-                            + "' não é consumido por nenhuma receita nem pesquisa (se for subproduto, precisa de destino; se for objetivo, marque \"final\": true)"));
+                            + "' não é consumido por nenhuma receita, pesquisa, combustível nem construção (se for subproduto, precisa de destino; se for objetivo, marque \"final\": true)"));
                 }
             }
             Set<String> unlockedMachines = new HashSet<>();
