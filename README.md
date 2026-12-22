@@ -118,6 +118,10 @@ No tier 3 vêm mais duas peças:
 - **Acumulador** (pesquisa Acumuladores, depois de Química Básica): 2x2, guarda 5 MJ e carrega ou
   descarrega até 300 kW.
 
+No tier 4, o **Gerador a Combustível** (pesquisa Gerador a Combustível, depois de Craqueamento e
+Turbina a Gás): 2x2, gera 3000 kW e queima 1 de combustível refinado por segundo a plena carga. É o
+mais forte por tile; o combustível é disputado com o plasma e a fusão.
+
 - **Quem usa energia:** as máquinas com `power` (kW) em `machines.json`. São a Montadora I e II, as
   refinarias, a planta química, o eletrolisador, as mineradoras II e III, as câmaras de plasma e
   quântica e o reator de fusão. A mineradora e a fornalha do começo, as esteiras, os tubos, os baús e o

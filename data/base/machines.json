@@ -17,6 +17,7 @@
   { "id": "motor_vapor", "name": "Motor a Vapor", "kind": "energia", "tier": 2, "categories": [], "width": 2, "height": 3, "role": "generator", "power": 900, "fuel": { "vapor": 0.1 }, "cost": { "placa_ferro": 25, "placa_cobre": 10 } },
   { "id": "poste", "name": "Poste Elétrico", "kind": "energia", "tier": 2, "categories": [], "role": "pole", "wire": 7.5, "supply": 2, "cost": { "placa_cobre": 2, "madeira": 2 } },
   { "id": "turbina_gas", "name": "Turbina a Gás", "kind": "energia", "tier": 3, "categories": [], "width": 3, "height": 3, "role": "generator", "power": 2400, "fuel": { "metano": 0.4 }, "cost": { "placa_ferro": 40, "engrenagem": 20, "circuito": 10 } },
+  { "id": "gerador_combustivel", "name": "Gerador a Combustível", "kind": "energia", "tier": 4, "categories": [], "width": 2, "height": 2, "role": "generator", "power": 3000, "fuel": { "combustivel_refinado": 1.0 }, "cost": { "engrenagem": 20, "circuito": 20, "placa_ferro": 30 } },
   { "id": "acumulador", "name": "Acumulador", "kind": "energia", "tier": 3, "categories": [], "width": 2, "height": 2, "role": "accumulator", "power": 300, "capacity": 5000, "cost": { "placa_ferro": 10, "placa_cobre": 10, "enxofre": 5 } },
   { "id": "tubulacao", "name": "Tubulação", "kind": "fluidos", "tier": 1, "categories": [], "role": "pipe", "capacity": 100, "cost": { "minerio_ferro": 1 } },
   { "id": "tanque", "name": "Tanque", "kind": "fluidos", "tier": 2, "categories": [], "width": 3, "height": 3, "role": "tank", "capacity": 5000, "cost": { "placa_ferro": 20 } },

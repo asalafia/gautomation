@@ -253,4 +253,29 @@ class PowerTest {
         World copy = new World(DATA, w.snapshot());
         assertEquals(stored, entity(copy, b.get(4), Accumulator.class).stored(), 1e-6);
     }
+
+    @Test
+    void refinedFuelGeneratorIsTheStrongestPerTile() {
+        World w = powered();
+        List<Building> b = placeLayout(w, 64,
+                new FactoryTest.Piece("tubulacao", -1, 0, 0),
+                new FactoryTest.Piece("gerador_combustivel", 0, 0, 0),
+                new FactoryTest.Piece("poste", 2, 0, 0),
+                new FactoryTest.Piece("montadora_1", 3, 0, 0));
+        Producer assembler = entity(w, b.get(3), Producer.class);
+        Generator gen = entity(w, b.get(1), Generator.class);
+        assertNull(w.factory().setRecipe(b.get(3).id(), "engrenagem"));
+        FluidTest.net(w, b.get(0)).offer("combustivel_refinado", 50);
+        for (int i = 0; i < Factory.TICKS_PER_SECOND; i++) {
+            feedGears(assembler);
+            w.tick();
+        }
+        assertEquals(Status.WORKING, assembler.status());
+        assertEquals(150.0 / 3000, gen.load(), 1e-6);
+        double perTile = 3000.0 / 4;
+        for (String other : List.of("motor_vapor", "turbina_gas")) {
+            var m = DATA.machines().get(other);
+            assertTrue(perTile > m.power() / (m.width() * m.height()), "mais forte por tile que " + other);
+        }
+    }
 }
