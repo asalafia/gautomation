@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gautomation — Árvore Tecnológica</title>
+<style>
+  :root {
+    --bg: #14171c;
+    --panel: #1c2027;
+    --panel-2: #232831;
+    --line: #333a45;
+    --text: #e4e7ec;
+    --muted: #8b94a3;
+    --c-producao: #e0a43a;
+    --c-logistica: #4fa3e0;
+    --c-fluidos: #3cc2b4;
+    --c-quimica: #b07be8;
+    --c-upgrade: #7cc35a;
+    --c-objetivo: #e86a5a;
+    --c-energia: #e8d84a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header { padding: 24px 32px 8px; }
+  h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; }
+  .sub { color: var(--muted); max-width: 900px; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 12px 32px; position: sticky; top: 0; z-index: 5;
+    background: rgba(20,23,28,.95); border-bottom: 1px solid var(--line);
+  }
+  .chip {
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 13px;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .chip .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .chip.off { opacity: .4; }
+  .toolbar .spacer { flex: 1; }
+  .btn { border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+         border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 13px; }
+  .btn:hover { border-color: var(--muted); }
+
+  .stage { position: relative; padding: 16px 32px 32px; overflow-x: auto; }
+  .tree { position: relative; display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 56px; min-width: 1300px; }
+  svg.edges { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+  .col h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 2px; }
+  .col .era { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+  .node {
+    position: relative; z-index: 1;
+    background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--cat);
+    border-radius: 8px; padding: 8px 10px; margin-bottom: 14px; cursor: pointer;
+    transition: opacity .15s, border-color .15s, transform .15s;
+  }
+  .node:hover { transform: translateY(-1px); }
+  .node .name { font-weight: 600; }
+  .node .meta { font-size: 12px; color: var(--muted); }
+  .node.dim { opacity: .22; }
+  .node.sel { border-color: var(--cat); box-shadow: 0 0 0 1px var(--cat); }
+  .node.hidden { display: none; }
+  path.edge { fill: none; stroke: #4a5260; stroke-width: 1.5; transition: opacity .15s, stroke .15s; }
+  path.edge.hl { stroke: #d8dde5; stroke-width: 2; }
+  path.edge.dim { opacity: .1; }
+
+  .detail {
+    position: fixed; right: 20px; bottom: 20px; width: 360px; max-height: 70vh; overflow: auto;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px; z-index: 10; display: none; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  }
+  .detail.open { display: block; }
+  .detail h3 { margin: 0 0 2px; font-size: 17px; }
+  .detail .close { position: absolute; right: 10px; top: 8px; background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; }
+  .detail h4 { margin: 14px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .detail ul { margin: 0; padding-left: 18px; }
+  .detail .desc { color: #c3c8d1; margin-top: 8px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+
+  section.block { padding: 8px 32px 24px; }
+  section.block h2 { font-size: 17px; margin: 18px 0 10px; }
+  .mats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+  .mats .tcol { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .mats .tcol h3 { margin: 0 0 8px; font-size: 13px; }
+  .mat { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px dashed #2b313b; }
+  .mat:last-child { border-bottom: 0; }
+  .st { font-size: 11px; padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+  .st.solido { background: #3a3326; color: #e0c48a; }
+  .st.liquido { background: #1f3340; color: #8fc9ee; }
+  .st.gas { background: #2c2640; color: #c3abf0; }
+  table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--panel-2); }
+  .note { color: var(--muted); font-size: 13px; max-width: 900px; }
+  .validation { margin-top: 10px; max-width: 1100px; }
+  .validation .ok { color: var(--c-upgrade); }
+  .validation .err { background: #3a2424; border: 1px solid #6a3434; border-radius: 8px; padding: 8px 12px; }
+  .validation ul { margin: 4px 0 0; padding-left: 18px; }
+  a.btn { text-decoration: none; }
+  a { color: var(--c-logistica); }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; max-height: 420px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Árvore Tecnológica — gautomation</h1>
+  <div class="sub">
+    Gerada a partir dos packs em <code>data/</code>, servidos pela API do jogo (<code>/api/data</code>).
+    Abra pelo servidor: <code>http://localhost:8080/docs/arvore-tecnologica.html</code>.
+  </div>
+  <div id="validation" class="validation"></div>
+</header>
+
+<div class="toolbar" id="toolbar">
+  <span class="spacer"></span>
+  <a class="btn" href="/api/data" target="_blank">Ver JSON</a>
+</div>
+
+<div class="stage">
+  <div class="tree" id="tree"><svg class="edges" id="edges"></svg></div>
+</div>
+
+<section class="block">
+  <h2>Materiais por tier</h2>
+  <div class="mats" id="mats"></div>
+</section>
+
+<section class="block">
+  <h2>Receitas</h2>
+  <table id="recipes"><thead><tr><th>Receita</th><th>Máquinas</th><th>Entradas</th><th>Saídas</th><th>Liberada por</th></tr></thead><tbody></tbody></table>
+  <p class="note">Saídas depois da primeira são subprodutos: precisam ser escoados (tanque, outra receita ou descarte), senão a máquina para.</p>
+</section>
+
+<div class="detail" id="detail"><button class="close" id="close">×</button><div id="detailBody"></div></div>
+
+<script>
+const CATEGORIES = {
+  producao:  { label: "Produção",  color: "var(--c-producao)" },
+  logistica: { label: "Logística", color: "var(--c-logistica)" },
+  fluidos:   { label: "Fluidos",   color: "var(--c-fluidos)" },
+  quimica:   { label: "Química",   color: "var(--c-quimica)" },
+  energia:   { label: "Energia",   color: "var(--c-energia)" },
+  upgrade:   { label: "Melhoria incremental", color: "var(--c-upgrade)" },
+  objetivo:  { label: "Objetivo",  color: "var(--c-objetivo)" }
+};
+function powerTag(m) {
+  if (!m || !m.power) return "";
+  return ` <span class="tag">${m.role === "generator" ? "gera" : "consome"} ${m.power} kW</span>`;
+}
+const ERAS = { 1: "Bruto", 2: "Refinado básico", 3: "Componentes", 4: "Avançado", 5: "Alta tecnologia" };
+const EFFECTS = {
+  extraction_speed: v => `+${pct(v)} velocidade de extração`,
+  belt_speed:       v => `+${pct(v)} velocidade das esteiras`,
+  fuel_efficiency:  v => `−${pct(v)} consumo de combustível`,
+  processing_speed: v => `+${pct(v)} velocidade de processamento`,
+  pipe_throughput:  v => `+${pct(v)} vazão das tubulações`
+};
+const STATE_LABEL = { solido: "sólido", liquido: "líquido", gas: "gás" };
+const pct = v => `${Math.round(v * 100)}%`;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+if (location.protocol === "file:") {
+  document.getElementById("validation").innerHTML =
+    `<div class="err">Esta página lê os dados do servidor. Rode <code>mvn spring-boot:run -pl server</code> e abra
+     <a href="http://localhost:8080/docs/arvore-tecnologica.html">http://localhost:8080/docs/arvore-tecnologica.html</a>.</div>`;
+} else {
+  Promise.all([fetch("/api/data").then(r => r.json()), fetch("/api/data/validation").then(r => r.json())])
+    .then(([data, report]) => { render(data); renderValidation(report); })
+    .catch(e => { document.getElementById("validation").innerHTML = `<div class="err">Falha ao carregar os dados: ${esc(e)}</div>`; });
+}
+
+function renderValidation(report) {
+  const el = document.getElementById("validation");
+  if (!report.issues.length) { el.innerHTML = `<div class="ok">Validador: nenhum problema nos dados.</div>`; return; }
+  el.innerHTML = `<div class="err"><b>Validador: ${report.issues.length} problema(s)</b><ul>${
+    report.issues.map(i => `<li>${i.severity === "ERROR" ? "Erro" : "Aviso"} [${esc(i.code)}] ${esc(i.message)}</li>`).join("")}</ul></div>`;
+}
+
+function render(D) {
+  const TECHS = Object.values(D.techs);
+  const techById = D.techs;
+  const matName = id => (D.materials[id] || { name: id }).name;
+  const machineName = id => (D.machines[id] || { name: id }).name;
+  const fmtQty = obj => Object.entries(obj).map(([k, v]) => `${v}× ${esc(matName(k))}`).join(", ") || "—";
+  const machinesFor = cat => Object.values(D.machines).filter(m => m.categories.includes(cat)).map(m => m.name);
+  const effectText = e => (EFFECTS[e.type] || (v => `${e.type}: ${v}`))(e.value);
+  const recipeTech = {};
+  TECHS.forEach(t => t.unlocks.recipes.forEach(r => { recipeTech[r] = t.name; }));
+  const tiers = [...new Set([...TECHS.map(t => t.tier), ...Object.values(D.materials).map(m => m.tier)])].sort((a, b) => a - b);
+
+  // filtros
+  const activeCats = new Set(Object.keys(CATEGORIES));
+  const toolbar = document.getElementById("toolbar");
+  const spacer = toolbar.querySelector(".spacer");
+  Object.entries(CATEGORIES).forEach(([key, c]) => {
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.innerHTML = `<span class="dot" style="background:${c.color}"></span>${c.label}`;
+    b.onclick = () => {
+      activeCats.has(key) ? activeCats.delete(key) : activeCats.add(key);
+      b.classList.toggle("off", !activeCats.has(key));
+      applyFilter();
+    };
+    toolbar.insertBefore(b, spacer);
+  });
+
+  // nós
+  const tree = document.getElementById("tree");
+  tree.style.gridTemplateColumns = `repeat(${tiers.length}, minmax(220px, 1fr))`;
+  const svg = document.getElementById("edges");
+  const nodeEls = {};
+  tiers.forEach(tier => {
+    const col = document.createElement("div");
+    col.className = "col";
+    col.innerHTML = `<h2>Tier ${tier}</h2><div class="era">${ERAS[tier] || ""}</div>`;
+    TECHS.filter(x => x.tier === tier).forEach(tech => {
+      const el = document.createElement("div");
+      el.className = "node";
+      el.style.setProperty("--cat", (CATEGORIES[tech.category] || { color: "#888" }).color);
+      const cost = Object.keys(tech.cost).length ? fmtQty(tech.cost) : "sem custo";
+      el.innerHTML = `<div class="name">${esc(tech.name)}</div><div class="meta">${cost}</div>`;
+      el.onclick = e => { e.stopPropagation(); select(tech.id); };
+      el.onmouseenter = () => highlight(tech.id);
+      el.onmouseleave = () => highlight(selected);
+      nodeEls[tech.id] = el;
+      col.appendChild(el);
+    });
+    tree.appendChild(col);
+  });
+
+  // arestas
+  const edgeEls = [];
+  function drawEdges() {
+    svg.innerHTML = "";
+    edgeEls.length = 0;
+    const base = tree.getBoundingClientRect();
+    svg.setAttribute("width", base.width);
+    svg.setAttribute("height", base.height);
+    TECHS.forEach(t => t.requires.forEach(r => {
+      const a = nodeEls[r], b = nodeEls[t.id];
+      if (!a || a.classList.contains("hidden") || b.classList.contains("hidden")) return;
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      let d;
+      if (techById[r].tier === t.tier) { // mesma coluna: liga pela lateral esquerda
+        const x1 = ra.left - base.left, y1 = ra.top + ra.height / 2 - base.top;
+        const x2 = rb.left - base.left, y2 = rb.top + rb.height / 2 - base.top;
+        d = `M${x1},${y1} C${x1 - 22},${y1} ${x2 - 22},${y2} ${x2},${y2}`;
+      } else {
+        const x1 = ra.right - base.left, y1 = ra.top + ra.height / 2 - base.top;
+        const x2 = rb.left - base.left, y2 = rb.top + rb.height / 2 - base.top;
+        const mx = (x1 + x2) / 2;
+        d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+      }
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", d);
+      p.setAttribute("class", "edge");
+      p.dataset.from = r; p.dataset.to = t.id;
+      svg.appendChild(p);
+      edgeEls.push(p);
+    }));
+    highlight(selected);
+  }
+
+  function related(id) {
+    const set = new Set([id]);
+    const up = x => techById[x].requires.forEach(r => { if (!set.has(r)) { set.add(r); up(r); } });
+    const down = x => TECHS.forEach(t => { if (t.requires.includes(x) && !set.has(t.id)) { set.add(t.id); down(t.id); } });
+    up(id); down(id);
+    return set;
+  }
+
+  let selected = null;
+  function highlight(id) {
+    if (!id) {
+      Object.values(nodeEls).forEach(el => el.classList.remove("dim"));
+      edgeEls.forEach(p => p.classList.remove("hl", "dim"));
+      return;
+    }
+    const rel = related(id);
+    Object.entries(nodeEls).forEach(([k, el]) => el.classList.toggle("dim", !rel.has(k)));
+    edgeEls.forEach(p => {
+      const on = rel.has(p.dataset.from) && rel.has(p.dataset.to);
+      p.classList.toggle("hl", on); p.classList.toggle("dim", !on);
+    });
+  }
+
+  const detail = document.getElementById("detail");
+  function select(id) {
+    if (selected) nodeEls[selected].classList.remove("sel");
+    selected = id;
+    if (!id) { detail.classList.remove("open"); highlight(null); return; }
+    nodeEls[id].classList.add("sel");
+    highlight(id);
+    const t = techById[id];
+    const leadsTo = TECHS.filter(x => x.requires.includes(id)).map(x => esc(x.name));
+    const list = arr => arr && arr.length ? `<ul>${arr.map(x => `<li>${x}</li>`).join("")}</ul>` : "<div class='tag'>—</div>";
+    const recs = t.unlocks.recipes.map(r => {
+      const rc = D.recipes[r];
+      const from = rc.resource ? `nó ${esc(D.resources[rc.resource].name)}` : fmtQty(rc.inputs);
+      return `${esc(rc.name)}: ${from} → ${fmtQty(rc.outputs)}`;
+    });
+    const cat = CATEGORIES[t.category] || { label: t.category };
+    document.getElementById("detailBody").innerHTML = `
+      <h3>${esc(t.name)}</h3>
+      <span class="tag">Tier ${t.tier}</span> <span class="tag">${esc(cat.label)}</span> <span class="tag">${esc(t.id)}</span>
+      ${t.description ? `<div class="desc">${esc(t.description)}</div>` : ""}
+      <h4>Custo da pesquisa</h4><div>${Object.keys(t.cost).length ? fmtQty(t.cost) : "Sem custo"}</div>
+      <h4>Requer</h4>${list(t.requires.map(r => esc(techById[r].name)))}
+      <h4>Máquinas</h4>${list(t.unlocks.machines.map(m => esc(machineName(m)) +
+          ` <span class="tag">constrói com ${Object.keys((D.machines[m] || {}).cost || {}).length ? fmtQty(D.machines[m].cost) : "nada"}</span>` +
+          powerTag(D.machines[m])))}
+      <h4>Receitas</h4>${list(recs)}
+      <h4>Efeitos</h4>${list(t.unlocks.effects.map(effectText))}
+      <h4>Leva a</h4>${list(leadsTo)}`;
+    detail.classList.add("open");
+  }
+  document.getElementById("close").onclick = () => select(null);
+  document.addEventListener("click", e => { if (!detail.contains(e.target)) select(null); });
+
+  function applyFilter() {
+    TECHS.forEach(t => nodeEls[t.id].classList.toggle("hidden", !activeCats.has(t.category)));
+    if (selected && nodeEls[selected].classList.contains("hidden")) select(null);
+    drawEdges();
+  }
+
+  // materiais
+  document.getElementById("mats").innerHTML = tiers.map(tier => `
+    <div class="tcol"><h3>Tier ${tier} — ${ERAS[tier] || ""}</h3>
+    ${Object.values(D.materials).filter(m => m.tier === tier).map(m =>
+      `<div class="mat"><span>${esc(m.name)}</span><span class="st ${m.state}">${STATE_LABEL[m.state] || m.state}</span></div>`).join("")}
+    </div>`).join("");
+
+  // receitas
+  document.querySelector("#recipes tbody").innerHTML = Object.values(D.recipes).map(r => `
+    <tr><td>${esc(r.name)}</td><td>${machinesFor(r.category).map(esc).join(" / ")}</td>
+    <td>${r.resource ? `nó: ${esc(D.resources[r.resource].name)}` : fmtQty(r.inputs)}</td>
+    <td>${fmtQty(r.outputs)}</td><td>${esc(recipeTech[r.id] || "—")}</td></tr>`).join("");
+
+  addEventListener("resize", drawEdges);
+  document.fonts.ready.then(drawEdges);
+  drawEdges();
+}
+</script>
+</body>
+</html>

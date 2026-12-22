@@ -1,0 +1,84 @@
+package dev.gautomation.core.model;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Uma máquina ou peça de infraestrutura.
+ *
+ * @param kind          agrupamento para interface: producao, fluidos, quimica, logistica, armazenamento, pesquisa
+ * @param categories    categorias de processo que a máquina executa; receitas declaram a categoria, não a máquina
+ * @param speed         multiplicador de velocidade (1.0 = base)
+ * @param startUnlocked disponível desde o início, sem pesquisa
+ * @param virtual       não é construída no mapa (ex.: coleta manual)
+ * @param width         largura em tiles quando colocada sem rotação (padrão 1)
+ * @param height        altura em tiles quando colocada sem rotação (padrão 1)
+ * @param role          papel na simulação: {@code belt}, {@code splitter}, {@code storage}, {@code pipe},
+ *                      {@code tank}, {@code pump}, {@code valve}, {@code lab}; vazio = decidido pelas categorias
+ *                      (com categorias é produtora; sem, não faz nada)
+ * @param capacity      itens que cabem (armazenamento) ou unidades de fluido (tubo, tanque)
+ * @param cost          material → quantidade paga ao construir (e devolvida ao remover)
+ * @param fuel          combustível que a máquina queima para funcionar: material → segundos de trabalho por
+ *                      unidade. Vazio = não precisa de combustível. Num gerador ({@code generator}) é o que
+ *                      ele queima, sólido ou fluido, e os segundos valem a plena carga
+ * @param power         kW: o que a máquina consome da rede elétrica para trabalhar a toda velocidade, ou, num
+ *                      gerador, o máximo que ele fornece. 0 = não usa energia
+ * @param wire          poste: até que distância (em tiles, entre centros) ele se liga a outros postes
+ * @param supply        poste: raio da área que ele abastece; uma máquina com algum tile dentro fica ligada
+ */
+public record Machine(
+        String id,
+        String name,
+        String kind,
+        int tier,
+        List<String> categories,
+        double speed,
+        boolean startUnlocked,
+        boolean virtual,
+        int width,
+        int height,
+        String role,
+        int capacity,
+        Map<String, Integer> cost,
+        Map<String, Double> fuel,
+        double power,
+        double wire,
+        int supply) {
+
+    /** Maior lado permitido, em tiles. Uma máquina cobre no máximo 2x2 chunks. */
+    public static final int MAX_SIZE = 16;
+
+    public static final java.util.Set<String> ROLES = java.util.Set.of("belt", "splitter", "storage", "pipe", "tank", "pump", "valve", "lab",
+            "generator", "pole");
+
+    public Machine {
+        if (role != null && role.isBlank()) role = null;
+        categories = Norm.list(categories);
+        cost = Norm.map(cost);
+        fuel = Norm.map(fuel);
+        if (speed <= 0) speed = 1.0;
+        if (width == 0) width = 1;
+        if (height == 0) height = 1;
+        if (power < 0) power = 0;
+    }
+
+    public Machine(String id, String name, String kind, int tier, List<String> categories, double speed,
+                   boolean startUnlocked, boolean virtual, int width, int height, String role, int capacity,
+                   Map<String, Integer> cost, Map<String, Double> fuel) {
+        this(id, name, kind, tier, categories, speed, startUnlocked, virtual, width, height, role, capacity, cost, fuel,
+                0, 0, 0);
+    }
+
+    public boolean isGenerator() {
+        return "generator".equals(role);
+    }
+
+    public boolean isPole() {
+        return "pole".equals(role);
+    }
+
+    /** Consome energia da rede (não é gerador e tem {@code power}). */
+    public boolean usesPower() {
+        return power > 0 && !isGenerator();
+    }
+}

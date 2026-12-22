@@ -1,0 +1,11 @@
+target/
+*.log
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+saves/
+tools/uitest/out/
+__pycache__/

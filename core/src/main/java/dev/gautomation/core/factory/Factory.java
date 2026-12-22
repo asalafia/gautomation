@@ -1,0 +1,317 @@
+package dev.gautomation.core.factory;
+
+import dev.gautomation.core.build.Building;
+import dev.gautomation.core.build.Buildings;
+import dev.gautomation.core.model.GameData;
+import dev.gautomation.core.model.Machine;
+import dev.gautomation.core.model.Recipe;
+import dev.gautomation.core.research.Research;
+import dev.gautomation.core.world.WorldMap;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * A fábrica em funcionamento: uma entidade por construção que faz algo (produtoras, esteiras,
+ * divisores, armazenamento, tubos, tanques, bombas, válvulas e laboratórios), mais o Núcleo Central,
+ * que recebe itens e fluidos para a pesquisa.
+ * <p>
+ * O tempo do jogo é contado em ticks de {@link #TICKS_PER_SECOND}; se o servidor rodar a outra
+ * taxa, o jogo inteiro fica mais rápido ou mais lento. Só a thread do tick usa esta classe.
+ */
+public final class Factory {
+
+    public static final int TICKS_PER_SECOND = 20;
+
+    private final GameData data;
+    private final Buildings buildings;
+    private final WorldMap map;
+    private final Research research;
+    private final CoreHub core;
+    private final Map<Long, Entity> entities = new LinkedHashMap<>();
+    private final Fluids fluids = new Fluids(this);
+    private final Power power = new Power(this);
+    private long topology;
+
+    public Factory(GameData data, Buildings buildings, WorldMap map, Research research) {
+        this.data = data;
+        this.buildings = buildings;
+        this.map = map;
+        this.research = research;
+        this.core = new CoreHub(this);
+        for (Building b : buildings.all()) add(b);
+    }
+
+    GameData data() {
+        return data;
+    }
+
+    Research research() {
+        return research;
+    }
+
+    Buildings buildings() {
+        return buildings;
+    }
+
+    WorldMap map() {
+        return map;
+    }
+
+    /** Muda a cada construção colocada ou removida; as entidades usam para refazer o cache de vizinhos. */
+    long topology() {
+        return topology;
+    }
+
+    Entity at(int x, int y) {
+        Building b = buildings.at(x, y);
+        if (b == null) return CoreHub.covers(x, y) ? core : null;
+        return entities.get(b.id());
+    }
+
+    Fluids fluids() {
+        return fluids;
+    }
+
+    Power power() {
+        return power;
+    }
+
+    java.util.Collection<Entity> entities() {
+        return entities.values();
+    }
+
+    Entity entity(long id) {
+        return entities.get(id);
+    }
+
+    public int size() {
+        return entities.size();
+    }
+
+    // ---------- ciclo de vida ----------
+
+    public void add(Building b) {
+        topology++;
+        Machine m = data.machines().get(b.machine());
+        Entity e = create(b, m);
+        if (e != null) entities.put(b.id(), e);
+    }
+
+    private Entity create(Building b, Machine m) {
+        if (m == null || m.virtual()) return null;
+        String role = m.role();
+        if ("belt".equals(role)) return new Belt(this, b, m);
+        if ("splitter".equals(role)) return new Splitter(this, b, m);
+        if ("storage".equals(role)) return new Storage(this, b, m);
+        if ("pipe".equals(role) || "tank".equals(role)) return new Pipe(this, b, m);
+        if ("pump".equals(role) || "valve".equals(role)) return new FluidMover(this, b, m);
+        if ("lab".equals(role)) return new Lab(this, b, m);
+        if ("generator".equals(role)) return new Generator(this, b, m);
+        if ("pole".equals(role)) return new Pole(this, b, m);
+        if (role == null && !m.categories().isEmpty()) return new Producer(this, b, m);
+        return null;
+    }
+
+    public void remove(Building b) {
+        topology++;
+        entities.remove(b.id());
+    }
+
+    public void tick() {
+        power.tick();
+        for (Entity e : entities.values()) e.tick();
+        core.tick();
+    }
+
+    // ---------- comandos ----------
+
+    /** Resultado de {@link #setRecipe}: null se deu certo, ou o motivo da recusa. */
+    public enum RecipeProblem {
+        NOT_A_PRODUCER("Essa construção não usa receita"),
+        EXTRACTOR("Extratoras escolhem a receita pela jazida"),
+        NOT_ALLOWED("Essa máquina não executa essa receita");
+
+        private final String message;
+
+        RecipeProblem(String message) {
+            this.message = message;
+        }
+
+        public String message() {
+            return message;
+        }
+    }
+
+    /** Escolhe a receita de uma produtora (null limpa). */
+    public RecipeProblem setRecipe(long id, String recipeId) {
+        if (!(entities.get(id) instanceof Producer p)) return RecipeProblem.NOT_A_PRODUCER;
+        if (p.isExtractor()) return RecipeProblem.EXTRACTOR;
+        Recipe r = recipeId == null ? null : data.recipes().get(recipeId);
+        if (recipeId != null && (r == null || !p.options().contains(r))) return RecipeProblem.NOT_ALLOWED;
+        if (!Objects.equals(p.recipe(), r)) p.setRecipe(r);
+        return null;
+    }
+
+    // ---------- leitura ----------
+
+    /** Estado das construções da lista, para os clientes. */
+    public FactoryView view(long tick, List<Building> inRegion) {
+        List<FactoryView.MachineView> machines = new ArrayList<>();
+        List<FactoryView.BeltView> belts = new ArrayList<>();
+        List<FactoryView.StorageView> storages = new ArrayList<>();
+        List<FactoryView.PipeView> pipes = new ArrayList<>();
+        for (Building b : inRegion) {
+            switch (entities.get(b.id())) {
+                case Producer p -> machines.add(new FactoryView.MachineView(b.id(), p.status(), p.progressFraction(),
+                        p.recipe() == null ? null : p.recipe().id()));
+                case Belt belt -> belts.add(new FactoryView.BeltView(b.id(), belt.speedPerTick(), belt.items()));
+                case Splitter s -> { }
+                case Generator g -> machines.add(new FactoryView.MachineView(b.id(), g.status(), g.load(), null));
+                case Storage s -> storages.add(new FactoryView.StorageView(b.id(), s.total(), s.machine.capacity()));
+                case Pipe p -> {
+                    FluidNetwork n = fluids.of(p);
+                    pipes.add(new FactoryView.PipeView(b.id(), n.fluid(), n.fill()));
+                }
+                case null -> { }
+                default -> { }
+            }
+        }
+        return new FactoryView(tick, machines, belts, storages, pipes);
+    }
+
+    /** Detalhes de uma construção, ou null se ela não existir. */
+    public FactoryView.Inspect inspect(long id) {
+        Building b = buildings.get(id);
+        if (b == null) return null;
+        Machine m = data.machines().get(b.machine());
+        Entity e = entities.get(id);
+        if (e instanceof Producer p) {
+            boolean burns = p.burnsFuel();
+            return new FactoryView.Inspect(id, m.id(), "producer", p.status(), p.recipe() == null ? null : p.recipe().id(),
+                    p.options().stream().map(Recipe::id).toList(), Map.copyOf(p.inputs()), Map.copyOf(p.outputs()),
+                    p.progressFraction(), p.cycleTicks() / TICKS_PER_SECOND, List.of(), 0, null, 0, 0, 0,
+                    burns ? List.copyOf(m.fuel().keySet()) : List.of(), burns ? Map.copyOf(p.fuel()) : Map.of(),
+                    burns ? Math.round(p.fuelSeconds() * 10) / 10.0 : 0, powerInfo(e));
+        }
+        if (e instanceof Generator g) {
+            return new FactoryView.Inspect(id, m.id(), "generator", g.status(), null, List.of(), Map.of(), Map.of(),
+                    g.load(), 0, List.of(), Generator.FLUID_CAP, g.fluid(), Math.round(g.fluidStock() * 10) / 10.0, 0, 0,
+                    List.copyOf(m.fuel().keySet()), Map.copyOf(g.fuel()), Math.round(g.fuelSeconds() * 10) / 10.0,
+                    powerInfo(e));
+        }
+        if (e instanceof Pole) {
+            return new FactoryView.Inspect(id, m.id(), "pole", null, null, List.of(), Map.of(), Map.of(), 0, 0, List.of(), 0,
+                    null, 0, 0, 0, List.of(), Map.of(), 0, powerInfo(e));
+        }
+        if (e instanceof Storage s) {
+            return new FactoryView.Inspect(id, m.id(), "storage", null, null, List.of(), Map.copyOf(s.contents()), Map.of(),
+                    0, 0, List.of(), m.capacity(), null, 0, 0, 0);
+        }
+        if (e instanceof Pipe p) {
+            FluidNetwork n = fluids.of(p);
+            return new FactoryView.Inspect(id, m.id(), m.role(), null, null, List.of(), Map.of(), Map.of(), 0, 0, List.of(),
+                    (int) n.capacity, n.fluid(), n.amount(), n.members.size(), 0);
+        }
+        if (e instanceof Lab lab) {
+            return new FactoryView.Inspect(id, m.id(), "lab", null, research.current(), List.of(), Map.of(), Map.of(),
+                    0, 0, List.of(), lab.received(), null, 0, 0, 0);
+        }
+        if (e instanceof FluidMover f) {
+            FluidNetwork from = f.from();
+            String fluid = from == null ? null : from.fluid();
+            return new FactoryView.Inspect(id, m.id(), m.role(), null, null, List.of(), Map.of(), Map.of(), 0, 0, List.of(),
+                    0, fluid, 0, 0, f.flow());
+        }
+        if (e != null) {
+            BuildingState st = e.save();
+            return new FactoryView.Inspect(id, m.id(), m.role(), null, null, List.of(), Map.of(), Map.of(), 0, 0, st.items(), 0,
+                    null, 0, 0, 0);
+        }
+        return new FactoryView.Inspect(id, m.id(), "inert", null, null, List.of(), Map.of(), Map.of(), 0, 0, List.of(), 0,
+                null, 0, 0, 0);
+    }
+
+    private FactoryView.PowerInfo powerInfo(Entity e) {
+        boolean gen = e instanceof Generator;
+        if (!gen && !(e instanceof Pole) && !(e.machine.usesPower() && !research.unlockAll())) return null;
+        PowerNetwork n = power.of(e);
+        double kw = e.machine.power();
+        double load = e instanceof Generator g ? g.load() : 0;
+        if (n == null) return new FactoryView.PowerInfo(kw, false, 0, load, 0, 0, 0, 0, 0, 0);
+        return new FactoryView.PowerInfo(kw, true, round(n.satisfaction), round(load), round(n.capacity), round(n.demand),
+                round(n.supplied), n.poles.size(), n.consumers.size(), n.generators.size());
+    }
+
+    private static double round(double v) {
+        return Math.round(v * 100) / 100.0;
+    }
+
+    /** Máximo levado ao Núcleo por pedido. */
+    public static final int TAKE_LIMIT = 100;
+
+    /**
+     * Leva ao Núcleo os produtos sólidos de uma máquina ou o conteúdo de um armazém, até {@link #TAKE_LIMIT}
+     * (o jogador carregando à mão). Devolve quanto foi levado, ou -1 se a construção não guarda itens.
+     */
+    public int takeToCore(long id) {
+        return take(id, TAKE_LIMIT, research::store);
+    }
+
+    /**
+     * Abastece uma máquina a combustível. Devolve quanto coube, ou -1 se a construção não queima {@code item}.
+     */
+    public int refuel(long id, String item, int qty) {
+        if (entities.get(id) instanceof Generator g) return g.burns(item) ? g.addFuel(item, qty) : -1;
+        if (!(entities.get(id) instanceof Producer p) || !p.burnsFuel() || !machineBurns(p, item)) return -1;
+        return p.addFuel(item, qty);
+    }
+
+    private static boolean machineBurns(Producer p, String item) {
+        return p.machine.fuel().containsKey(item);
+    }
+
+    /**
+     * Tira os produtos sólidos de uma máquina, ou o conteúdo de um armazém, até {@code limit}, entregando a
+     * {@code sink} (item, quantidade → quanto coube). Devolve quanto saiu, ou -1 se a construção não guarda itens.
+     */
+    public int take(long id, int limit, java.util.function.BiFunction<String, Integer, Integer> sink) {
+        Entity e = entities.get(id);
+        java.util.Map<String, Integer> from;
+        if (e instanceof Producer p) from = p.outputs();
+        else if (e instanceof Storage s) from = s.contents();
+        else return -1;
+        int moved = 0;
+        for (var it = from.entrySet().iterator(); it.hasNext() && moved < limit; ) {
+            var entry = it.next();
+            if (!e.isSolid(entry.getKey())) continue;
+            int put = sink.apply(entry.getKey(), Math.min(entry.getValue(), limit - moved));
+            if (put == 0) continue;
+            moved += put;
+            if (put == entry.getValue()) it.remove();
+            else entry.setValue(entry.getValue() - put);
+        }
+        if (e instanceof Storage s) s.recount();
+        return moved;
+    }
+
+    // ---------- save ----------
+
+    public List<BuildingState> save() {
+        fluids.sync();
+        List<BuildingState> out = new ArrayList<>(entities.size());
+        for (Entity e : entities.values()) out.add(e.save());
+        return out;
+    }
+
+    public void load(List<BuildingState> states) {
+        for (BuildingState s : states) {
+            Entity e = entities.get(s.id());
+            if (e != null) e.load(s);
+        }
+        fluids.forget();
+    }
+}

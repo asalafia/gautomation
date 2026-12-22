@@ -1,0 +1,22 @@
+# Testes de tela
+
+Jogam pelo navegador: sobem o servidor numa porta própria com um banco H2 temporário, controlam o
+Chrome instalado (sem janela) com o Playwright, conferem o que aparece na tela e tiram capturas.
+
+Precisa de:
+- `mvn install` antes (usa o jar em `server/target`);
+- Python 3 com `pip install --user playwright` (não precisa de `playwright install`: usa o Chrome da máquina);
+- JDK 21 em `JAVA_HOME` (padrão: `D:/tools/java/jdk-21.0.9+10`).
+
+Rodar, da raiz do projeto:
+
+    python tools/uitest/energia.py
+
+Sai com código 1 se alguma verificação falhar. Capturas e o log do servidor ficam em `tools/uitest/out/`,
+apagado a cada execução. A porta é 37371; troque com `UITEST_PORT`.
+
+- `energia.py`: conta nova, construção pela tela (pagando com a mochila), postes, motor a vapor e a
+  rede funcionando. Chegar à energia jogando levaria horas, então o teste edita o save entre as etapas
+  (pesquisa feita, material, vapor no tanque).
+- `ui.py`: login, escolher ferramenta, construir numa posição do mapa, inspecionar.
+- `common.py`: servidor, banco temporário e leitura/escrita do save mais recente.

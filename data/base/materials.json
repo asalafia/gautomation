@@ -1,0 +1,32 @@
+[
+  { "id": "minerio_ferro", "name": "Minério de Ferro", "tier": 1, "state": "solido" },
+  { "id": "minerio_cobre", "name": "Minério de Cobre", "tier": 1, "state": "solido" },
+  { "id": "carvao", "name": "Carvão", "tier": 1, "state": "solido" },
+  { "id": "madeira", "name": "Madeira", "tier": 1, "state": "solido" },
+  { "id": "agua", "name": "Água", "tier": 1, "state": "liquido", "color": "#3a8fe0" },
+  { "id": "petroleo", "name": "Petróleo Bruto", "tier": 1, "state": "liquido", "color": "#3b3026" },
+  { "id": "gas_bruto", "name": "Gás Bruto", "tier": 1, "state": "gas", "color": "#b8b48a" },
+
+  { "id": "placa_ferro", "name": "Placa de Ferro", "tier": 2, "state": "solido" },
+  { "id": "placa_cobre", "name": "Placa de Cobre", "tier": 2, "state": "solido" },
+  { "id": "vapor", "name": "Vapor", "tier": 2, "state": "gas", "color": "#dfe6ec" },
+  { "id": "oleo_pesado", "name": "Óleo Pesado", "tier": 2, "state": "liquido", "color": "#7a5230" },
+  { "id": "metano", "name": "Metano", "tier": 2, "state": "gas", "color": "#8fd0a0" },
+  { "id": "enxofre", "name": "Enxofre", "tier": 2, "state": "solido" },
+
+  { "id": "engrenagem", "name": "Engrenagem", "tier": 3, "state": "solido" },
+  { "id": "fio_cobre", "name": "Fio de Cobre", "tier": 3, "state": "solido" },
+  { "id": "circuito", "name": "Circuito Simples", "tier": 3, "state": "solido" },
+  { "id": "acido_sulfurico", "name": "Ácido Sulfúrico", "tier": 3, "state": "liquido", "color": "#d6d24a" },
+  { "id": "hidrogenio", "name": "Hidrogênio", "tier": 3, "state": "gas", "color": "#bcd8ff" },
+  { "id": "oxigenio", "name": "Oxigênio", "tier": 3, "state": "gas", "color": "#e07a7a" },
+
+  { "id": "polimero", "name": "Polímero", "tier": 4, "state": "solido" },
+  { "id": "processador", "name": "Processador", "tier": 4, "state": "solido" },
+  { "id": "combustivel_refinado", "name": "Combustível Refinado", "tier": 4, "state": "liquido", "color": "#e8a440" },
+  { "id": "gas_leve", "name": "Gás Leve", "tier": 4, "state": "gas", "color": "#c4e8c4" },
+
+  { "id": "material_quantico", "name": "Material Quântico", "tier": 5, "state": "solido" },
+  { "id": "plasma", "name": "Plasma", "tier": 5, "state": "gas", "color": "#d47ae8" },
+  { "id": "nucleo_fusao", "name": "Núcleo de Fusão", "tier": 5, "state": "solido", "final": true }
+]

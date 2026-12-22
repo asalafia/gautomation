@@ -1,0 +1,34 @@
+[
+  { "id": "coletar_ferro", "name": "Coletar Minério de Ferro", "category": "coleta_manual", "time": 2, "resource": "jazida_ferro", "outputs": { "minerio_ferro": 1 } },
+  { "id": "coletar_cobre", "name": "Coletar Minério de Cobre", "category": "coleta_manual", "time": 2, "resource": "jazida_cobre", "outputs": { "minerio_cobre": 1 } },
+  { "id": "coletar_carvao", "name": "Coletar Carvão", "category": "coleta_manual", "time": 2, "resource": "jazida_carvao", "outputs": { "carvao": 1 } },
+  { "id": "coletar_madeira", "name": "Cortar Madeira", "category": "coleta_manual", "time": 2, "resource": "floresta", "outputs": { "madeira": 1 } },
+
+  { "id": "minerar_ferro", "name": "Minerar Ferro", "category": "mineracao", "time": 1, "resource": "jazida_ferro", "outputs": { "minerio_ferro": 1 } },
+  { "id": "minerar_cobre", "name": "Minerar Cobre", "category": "mineracao", "time": 1, "resource": "jazida_cobre", "outputs": { "minerio_cobre": 1 } },
+  { "id": "minerar_carvao", "name": "Minerar Carvão", "category": "mineracao", "time": 1, "resource": "jazida_carvao", "outputs": { "carvao": 1 } },
+  { "id": "bombear_agua", "name": "Bombear Água", "category": "bombeamento", "time": 1, "resource": "poco_agua", "outputs": { "agua": 20 } },
+  { "id": "extrair_petroleo", "name": "Extrair Petróleo", "category": "extracao_fluidos", "time": 1, "resource": "jazida_petroleo", "outputs": { "petroleo": 10 } },
+  { "id": "extrair_gas", "name": "Extrair Gás Bruto", "category": "extracao_fluidos", "time": 1, "resource": "jazida_gas", "outputs": { "gas_bruto": 10 } },
+
+  { "id": "placa_ferro", "name": "Placa de Ferro", "category": "fundicao", "time": 3, "inputs": { "minerio_ferro": 1, "carvao": 1 }, "outputs": { "placa_ferro": 1 } },
+  { "id": "placa_cobre", "name": "Placa de Cobre", "category": "fundicao", "time": 3, "inputs": { "minerio_cobre": 1, "carvao": 1 }, "outputs": { "placa_cobre": 1 } },
+  { "id": "vapor", "name": "Vapor (carvão)", "category": "caldeira", "time": 1, "inputs": { "agua": 10, "carvao": 1 }, "outputs": { "vapor": 10 } },
+  { "id": "vapor_metano", "name": "Vapor (metano)", "category": "caldeira", "time": 1, "inputs": { "agua": 10, "metano": 2 }, "outputs": { "vapor": 10 } },
+  { "id": "oleo_pesado", "name": "Óleo Pesado", "category": "refino", "time": 4, "inputs": { "petroleo": 10, "vapor": 5 }, "outputs": { "oleo_pesado": 8 } },
+  { "id": "separacao_gas", "name": "Separação de Gás", "category": "refino", "time": 4, "inputs": { "gas_bruto": 10 }, "outputs": { "metano": 7, "enxofre": 1 } },
+
+  { "id": "engrenagem", "name": "Engrenagem", "category": "montagem", "time": 1, "inputs": { "placa_ferro": 2 }, "outputs": { "engrenagem": 1 } },
+  { "id": "fio_cobre", "name": "Fio de Cobre", "category": "montagem", "time": 0.5, "inputs": { "placa_cobre": 1 }, "outputs": { "fio_cobre": 2 } },
+  { "id": "circuito", "name": "Circuito Simples", "category": "montagem", "time": 2, "inputs": { "placa_ferro": 1, "fio_cobre": 3 }, "outputs": { "circuito": 1 } },
+  { "id": "acido_sulfurico", "name": "Ácido Sulfúrico", "category": "quimica", "time": 3, "inputs": { "enxofre": 2, "agua": 10, "placa_ferro": 1 }, "outputs": { "acido_sulfurico": 10 } },
+  { "id": "eletrolise_agua", "name": "Eletrólise da Água", "category": "eletrolise", "time": 2, "inputs": { "agua": 10 }, "outputs": { "hidrogenio": 10, "oxigenio": 5 } },
+
+  { "id": "polimero", "name": "Polímero", "category": "quimica", "time": 3, "inputs": { "oleo_pesado": 10, "hidrogenio": 10, "acido_sulfurico": 2 }, "outputs": { "polimero": 2 } },
+  { "id": "craqueamento", "name": "Craqueamento", "category": "craqueamento", "time": 4, "inputs": { "oleo_pesado": 10, "hidrogenio": 5 }, "outputs": { "combustivel_refinado": 8, "gas_leve": 4 } },
+  { "id": "processador", "name": "Processador", "category": "montagem_avancada", "time": 6, "inputs": { "circuito": 4, "polimero": 2, "acido_sulfurico": 5 }, "outputs": { "processador": 1 } },
+
+  { "id": "plasma", "name": "Plasma", "category": "plasma", "time": 4, "inputs": { "hidrogenio": 20, "gas_leve": 5 }, "outputs": { "plasma": 10 } },
+  { "id": "material_quantico", "name": "Material Quântico", "category": "quantico", "time": 10, "inputs": { "processador": 2, "plasma": 20, "oxigenio": 10 }, "outputs": { "material_quantico": 1 } },
+  { "id": "nucleo_fusao", "name": "Núcleo de Fusão", "category": "fusao", "time": 30, "inputs": { "material_quantico": 4, "hidrogenio": 50, "combustivel_refinado": 20 }, "outputs": { "nucleo_fusao": 1 } }
+]

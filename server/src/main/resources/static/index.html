@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gautomation</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="hud">
+  <div><span id="status" class="status off">desconectado</span></div>
+  <div class="player-line">Jogador: <b id="playerName">—</b> <span id="playerRole" class="muted"></span>
+    <button id="btnLogout" title="Sair da conta">Sair</button></div>
+  <div>Tick: <b id="tick">—</b> · Online: <b id="online">—</b> <span id="onlineNames" class="muted"></span></div>
+  <div id="dataInfo" class="muted">carregando dados…</div>
+  <div class="muted">Seed: <span id="seed">—</span> · Chunks: <span id="chunkCount">0</span> · Construções: <span id="buildingCount">0</span></div>
+  <div>Tile <b id="cursor">—</b> <span id="tileInfo" class="muted"></span></div>
+  <div class="muted">WASD ou setas andam · F liga/desliga a câmera no personagem · arraste para olhar em volta, roda para zoom</div>
+  <div class="muted">Segure o clique numa jazida perto do personagem para coletar · E entrega a mochila no Núcleo</div>
+  <div class="muted">Clique para construir perto do personagem (paga com a mochila) · R gira · botão direito remove · Esc cancela</div>
+  <div class="muted">Sem ferramenta: clique numa construção para ver o funcionamento, abastecer ou pegar itens</div>
+  <div class="research-line">Pesquisa: <b id="researchStatus">—</b> <button id="btnResearch" title="Abre o painel de pesquisa (P)">Pesquisa (P)</button></div>
+  <div><a href="/docs/arvore-tecnologica.html" target="_blank">Árvore tecnológica</a></div>
+  <div class="saves">
+    <div class="saves-head">Saves <button id="btnSave">Salvar agora</button></div>
+    <ul id="saveList"></ul>
+  </div>
+</div>
+<div id="toolbar">
+  <div class="tool-head">
+    <div id="toolTabs"></div>
+    <button id="btnRemove" data-tool="remove">Remover (X)</button>
+  </div>
+  <div id="toolRow"></div>
+  <div id="toolHint" class="muted"></div>
+</div>
+<div id="inspect" class="hidden">
+  <div class="inspect-head"><b id="inspectTitle"></b> <button id="inspectClose" title="Fechar (Esc)">×</button></div>
+  <div id="inspectRecipe"></div>
+  <div id="inspectBody"></div>
+</div>
+<div id="research" class="hidden">
+  <div class="inspect-head"><b>Pesquisa</b> <button id="researchClose" title="Fechar (Esc)">×</button></div>
+  <div id="researchBody"></div>
+</div>
+<div id="backpack" class="hidden"></div>
+<div id="toast"></div>
+<div id="login" class="hidden">
+  <form id="loginForm" class="login-box">
+    <h1>gautomation</h1>
+    <label>Nome <input id="loginName" autocomplete="username" maxlength="20" required></label>
+    <label>Senha <input id="loginPass" type="password" autocomplete="current-password" maxlength="200" required></label>
+    <div id="loginError" class="login-error"></div>
+    <div class="login-buttons">
+      <button type="submit" id="btnLogin">Entrar</button>
+      <button type="button" id="btnRegister">Criar conta</button>
+    </div>
+    <div id="loginHint" class="muted">Nome de 3 a 20 letras, números, _ ou -. Senha com pelo menos 6 caracteres.</div>
+  </form>
+</div>
+<script src="js/main.js"></script>
+</body>
+</html>

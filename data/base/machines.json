@@ -1,0 +1,45 @@
+[
+  { "id": "coleta_manual", "name": "Coleta manual", "kind": "producao", "tier": 1, "categories": ["coleta_manual"], "startUnlocked": true, "virtual": true },
+
+  { "id": "mineradora", "name": "Mineradora", "kind": "producao", "tier": 1, "categories": ["mineracao"], "speed": 1.0, "width": 2, "height": 2, "cost": { "minerio_ferro": 10, "madeira": 5 }, "fuel": { "carvao": 20, "madeira": 8 } },
+  { "id": "mineradora_2", "name": "Mineradora II", "kind": "producao", "tier": 3, "categories": ["mineracao"], "speed": 2.0, "width": 2, "height": 2, "power": 180, "cost": { "engrenagem": 10, "placa_ferro": 20 } },
+  { "id": "mineradora_3", "name": "Mineradora III", "kind": "producao", "tier": 5, "categories": ["mineracao"], "speed": 3.0, "width": 2, "height": 2, "power": 300, "cost": { "processador": 5, "engrenagem": 20 } },
+  { "id": "fornalha", "name": "Fornalha", "kind": "producao", "tier": 1, "categories": ["fundicao"], "width": 2, "height": 2, "cost": { "minerio_ferro": 5, "madeira": 5 } },
+  { "id": "montadora_1", "name": "Montadora I", "kind": "producao", "tier": 3, "categories": ["montagem"], "width": 3, "height": 3, "power": 150, "cost": { "placa_ferro": 30, "placa_cobre": 10 } },
+  { "id": "montadora_2", "name": "Montadora II", "kind": "producao", "tier": 4, "categories": ["montagem", "montagem_avancada"], "speed": 1.5, "width": 3, "height": 3, "power": 300, "cost": { "circuito": 20, "polimero": 10, "engrenagem": 10 } },
+  { "id": "camara_quantica", "name": "Câmara Quântica", "kind": "producao", "tier": 5, "categories": ["quantico"], "width": 4, "height": 4, "power": 2000, "cost": { "processador": 20, "polimero": 30 } },
+  { "id": "reator_fusao", "name": "Reator de Fusão Experimental", "kind": "producao", "tier": 5, "categories": ["fusao"], "width": 5, "height": 5, "power": 3000, "cost": { "material_quantico": 10, "processador": 30 } },
+
+  { "id": "bomba_extracao", "name": "Bomba de Extração", "kind": "fluidos", "tier": 1, "categories": ["bombeamento"], "cost": { "minerio_ferro": 10, "madeira": 5 } },
+  { "id": "poco_petroleo", "name": "Poço de Petróleo", "kind": "fluidos", "tier": 2, "categories": ["extracao_fluidos"], "width": 3, "height": 3, "cost": { "placa_ferro": 30, "placa_cobre": 10 } },
+  { "id": "poco_gas", "name": "Poço de Gás", "kind": "fluidos", "tier": 2, "categories": ["extracao_fluidos"], "width": 3, "height": 3, "cost": { "placa_ferro": 30, "placa_cobre": 10 } },
+  { "id": "caldeira", "name": "Caldeira", "kind": "fluidos", "tier": 2, "categories": ["caldeira"], "width": 2, "height": 3, "cost": { "placa_ferro": 15, "placa_cobre": 5 } },
+  { "id": "motor_vapor", "name": "Motor a Vapor", "kind": "energia", "tier": 2, "categories": [], "width": 2, "height": 3, "role": "generator", "power": 900, "fuel": { "vapor": 0.1 }, "cost": { "placa_ferro": 25, "placa_cobre": 10 } },
+  { "id": "poste", "name": "Poste Elétrico", "kind": "energia", "tier": 2, "categories": [], "role": "pole", "wire": 7.5, "supply": 2, "cost": { "placa_cobre": 2, "madeira": 2 } },
+  { "id": "tubulacao", "name": "Tubulação", "kind": "fluidos", "tier": 1, "categories": [], "role": "pipe", "capacity": 100, "cost": { "minerio_ferro": 1 } },
+  { "id": "tanque", "name": "Tanque", "kind": "fluidos", "tier": 2, "categories": [], "width": 3, "height": 3, "role": "tank", "capacity": 5000, "cost": { "placa_ferro": 20 } },
+  { "id": "bomba_tubulacao", "name": "Bomba de Tubulação", "kind": "fluidos", "tier": 2, "categories": [], "role": "pump", "cost": { "placa_ferro": 5, "placa_cobre": 2 } },
+  { "id": "valvula_retencao", "name": "Válvula de Retenção", "kind": "fluidos", "tier": 2, "categories": [], "role": "valve", "cost": { "placa_ferro": 3 } },
+  { "id": "bomba_alta_pressao", "name": "Bomba de Alta Pressão", "kind": "fluidos", "tier": 4, "categories": [], "role": "pump", "speed": 4, "cost": { "engrenagem": 5, "polimero": 2 } },
+  { "id": "tubulacao_subterranea", "name": "Tubulação Subterrânea", "kind": "fluidos", "tier": 4, "categories": [], "role": "pipe", "capacity": 100, "cost": { "polimero": 2, "placa_ferro": 5 } },
+
+  { "id": "refinaria_1", "name": "Refinaria I", "kind": "quimica", "tier": 2, "categories": ["refino"], "width": 5, "height": 5, "power": 400, "cost": { "placa_ferro": 40, "placa_cobre": 20 } },
+  { "id": "refinaria_2", "name": "Refinaria II", "kind": "quimica", "tier": 4, "categories": ["refino", "craqueamento"], "speed": 1.5, "width": 5, "height": 5, "power": 600, "cost": { "circuito": 20, "placa_ferro": 50 } },
+  { "id": "planta_quimica", "name": "Planta Química", "kind": "quimica", "tier": 3, "categories": ["quimica"], "width": 3, "height": 3, "power": 200, "cost": { "placa_ferro": 30, "placa_cobre": 15 } },
+  { "id": "eletrolisador", "name": "Eletrolisador", "kind": "quimica", "tier": 3, "categories": ["eletrolise"], "width": 3, "height": 3, "power": 500, "cost": { "circuito": 10, "placa_cobre": 20 } },
+  { "id": "camara_plasma", "name": "Câmara de Plasma", "kind": "quimica", "tier": 5, "categories": ["plasma"], "width": 4, "height": 4, "power": 1500, "cost": { "processador": 10, "polimero": 20 } },
+
+  { "id": "esteira", "name": "Esteira", "kind": "logistica", "tier": 1, "categories": [], "role": "belt", "cost": { "minerio_ferro": 1 } },
+  { "id": "juncao", "name": "Junção", "kind": "logistica", "tier": 1, "categories": [], "role": "belt", "cost": { "minerio_ferro": 2 } },
+  { "id": "esteira_2", "name": "Esteira II", "kind": "logistica", "tier": 2, "categories": [], "role": "belt", "speed": 2, "cost": { "placa_ferro": 2 } },
+  { "id": "divisor", "name": "Divisor", "kind": "logistica", "tier": 2, "categories": [], "width": 2, "height": 1, "role": "splitter", "cost": { "placa_ferro": 5 } },
+  { "id": "esteira_3", "name": "Esteira III", "kind": "logistica", "tier": 3, "categories": [], "role": "belt", "speed": 3, "cost": { "engrenagem": 1, "placa_ferro": 1 } },
+  { "id": "divisor_filtro", "name": "Divisor com Filtro", "kind": "logistica", "tier": 3, "categories": [], "width": 2, "height": 1, "role": "splitter", "cost": { "circuito": 2, "placa_ferro": 5 } },
+  { "id": "divisor_prioridade", "name": "Divisor com Prioridade", "kind": "logistica", "tier": 3, "categories": [], "width": 2, "height": 1, "role": "splitter", "cost": { "circuito": 2, "placa_ferro": 5 } },
+  { "id": "esteira_expressa", "name": "Esteira Expressa", "kind": "logistica", "tier": 4, "categories": [], "role": "belt", "speed": 4, "cost": { "engrenagem": 2, "polimero": 1 } },
+  { "id": "esteira_subterranea", "name": "Esteira Subterrânea", "kind": "logistica", "tier": 4, "categories": [], "role": "belt", "speed": 4, "cost": { "engrenagem": 5, "polimero": 2 } },
+  { "id": "bau", "name": "Baú", "kind": "armazenamento", "tier": 2, "categories": [], "role": "storage", "capacity": 400, "cost": { "madeira": 8 } },
+  { "id": "armazem", "name": "Armazém", "kind": "armazenamento", "tier": 2, "categories": [], "width": 3, "height": 3, "role": "storage", "capacity": 2400, "cost": { "placa_ferro": 20, "madeira": 20 } },
+
+  { "id": "laboratorio", "name": "Laboratório", "kind": "pesquisa", "tier": 1, "categories": [], "width": 3, "height": 3, "role": "lab", "cost": { "placa_ferro": 10, "placa_cobre": 10, "madeira": 5 } }
+]
