@@ -25,7 +25,7 @@
   { "id": "bomba_tubulacao", "name": "Bomba de Tubulação", "kind": "fluidos", "tier": 2, "categories": [], "role": "pump", "cost": { "placa_ferro": 5, "placa_cobre": 2 } },
   { "id": "valvula_retencao", "name": "Válvula de Retenção", "kind": "fluidos", "tier": 2, "categories": [], "role": "valve", "cost": { "placa_ferro": 3 } },
   { "id": "bomba_alta_pressao", "name": "Bomba de Alta Pressão", "kind": "fluidos", "tier": 4, "categories": [], "role": "pump", "speed": 4, "cost": { "engrenagem": 5, "polimero": 2 } },
-  { "id": "tubulacao_subterranea", "name": "Tubulação Subterrânea", "kind": "fluidos", "tier": 4, "categories": [], "role": "pipe", "capacity": 100, "cost": { "polimero": 2, "placa_ferro": 5 } },
+  { "id": "tubulacao_subterranea", "name": "Tubulação Subterrânea", "kind": "fluidos", "tier": 4, "categories": [], "role": "pipe", "capacity": 100, "tunnel": 10, "cost": { "polimero": 2, "placa_ferro": 5 } },
 
   { "id": "refinaria_1", "name": "Refinaria I", "kind": "quimica", "tier": 2, "categories": ["refino"], "width": 5, "height": 5, "power": 400, "cost": { "placa_ferro": 40, "placa_cobre": 20 } },
   { "id": "refinaria_2", "name": "Refinaria II", "kind": "quimica", "tier": 4, "categories": ["refino", "craqueamento"], "speed": 1.5, "width": 5, "height": 5, "power": 600, "cost": { "circuito": 20, "placa_ferro": 50 } },
@@ -41,7 +41,7 @@
   { "id": "divisor_filtro", "name": "Divisor com Filtro", "kind": "logistica", "tier": 3, "categories": [], "width": 2, "height": 1, "role": "splitter", "cost": { "circuito": 2, "placa_ferro": 5 } },
   { "id": "divisor_prioridade", "name": "Divisor com Prioridade", "kind": "logistica", "tier": 3, "categories": [], "width": 2, "height": 1, "role": "splitter", "cost": { "circuito": 2, "placa_ferro": 5 } },
   { "id": "esteira_expressa", "name": "Esteira Expressa", "kind": "logistica", "tier": 4, "categories": [], "role": "belt", "speed": 4, "cost": { "engrenagem": 2, "polimero": 1 } },
-  { "id": "esteira_subterranea", "name": "Esteira Subterrânea", "kind": "logistica", "tier": 4, "categories": [], "role": "belt", "speed": 4, "cost": { "engrenagem": 5, "polimero": 2 } },
+  { "id": "esteira_subterranea", "name": "Esteira Subterrânea", "kind": "logistica", "tier": 4, "categories": [], "role": "belt", "speed": 4, "tunnel": 5, "cost": { "engrenagem": 5, "polimero": 2 } },
   { "id": "bau", "name": "Baú", "kind": "armazenamento", "tier": 2, "categories": [], "role": "storage", "capacity": 400, "cost": { "madeira": 8 } },
   { "id": "armazem", "name": "Armazém", "kind": "armazenamento", "tier": 2, "categories": [], "width": 3, "height": 3, "role": "storage", "capacity": 2400, "cost": { "placa_ferro": 20, "madeira": 20 } },
 

@@ -134,7 +134,9 @@ public final class Factory {
     public enum RecipeProblem {
         NOT_A_PRODUCER("Essa construção não usa receita"),
         EXTRACTOR("Extratoras escolhem a receita pela jazida"),
-        NOT_ALLOWED("Essa máquina não executa essa receita");
+        NOT_ALLOWED("Essa máquina não executa essa receita"),
+        NOT_A_FILTER("Essa construção não tem filtro"),
+        NOT_SOLID("O filtro só aceita itens sólidos");
 
         private final String message;
 
@@ -154,6 +156,14 @@ public final class Factory {
         Recipe r = recipeId == null ? null : data.recipes().get(recipeId);
         if (recipeId != null && (r == null || !p.options().contains(r))) return RecipeProblem.NOT_ALLOWED;
         if (!Objects.equals(p.recipe(), r)) p.setRecipe(r);
+        return null;
+    }
+
+    /** Escolhe o item do divisor com filtro (null tira o filtro). */
+    public RecipeProblem setFilter(long id, String item) {
+        if (!(entities.get(id) instanceof Splitter s) || !s.filtering()) return RecipeProblem.NOT_A_FILTER;
+        if (item != null && !s.isSolid(item)) return RecipeProblem.NOT_SOLID;
+        s.setFilter(item);
         return null;
     }
 
@@ -204,6 +214,10 @@ public final class Factory {
                     g.load(), 0, List.of(), Generator.FLUID_CAP, g.fluid(), Math.round(g.fluidStock() * 10) / 10.0, 0, 0,
                     List.copyOf(m.fuel().keySet()), Map.copyOf(g.fuel()), Math.round(g.fuelSeconds() * 10) / 10.0,
                     powerInfo(e));
+        }
+        if (e instanceof Splitter s) {
+            return new FactoryView.Inspect(id, m.id(), s.filtering() ? "filter" : "splitter", null, s.filter(), List.of(),
+                    Map.of(), Map.of(), 0, 0, s.buffered().stream().map(i -> new BeltItem(i, 0)).toList(), 0, null, 0, 0, 0);
         }
         if (e instanceof Accumulator a) {
             return new FactoryView.Inspect(id, m.id(), "accumulator", a.status(), null, List.of(), Map.of(), Map.of(),

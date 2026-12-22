@@ -209,6 +209,10 @@ public final class World {
         return factory.setRecipe(buildingId, recipe);
     }
 
+    public Factory.RecipeProblem setFilter(long buildingId, String item) {
+        return factory.setFilter(buildingId, item);
+    }
+
     /** Funcionamento das construções que encostam no retângulo de chunks. Thread do tick. */
     public FactoryView view(int cx0, int cy0, int cx1, int cy1) {
         return factory.view(tick, buildings.inChunks(cx0, cy0, cx1, cy1));

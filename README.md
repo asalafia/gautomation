@@ -84,7 +84,18 @@ o botão quando falta material.
 
 A simulação fica em `core/.../factory`: produtoras executam receitas (extratoras pela jazida que
 cobrem), esteiras levam itens sólidos para a frente, divisores alternam saídas e baús/armazéns
-guardam. O laboratório ainda não faz nada.
+guardam. O laboratório entrega na pesquisa (veja Pesquisa).
+
+Logística:
+- **Divisor com Prioridade:** tenta sempre a primeira saída antes.
+- **Divisor com Filtro:** o item escolhido na inspeção sai só pela saída da esquerda (olhando na direção
+  da seta) e o resto só pela da direita. Sem filtro, divide como o comum. Comando
+  `{type:"setFilter", reqId, id, item}`; o filtro vai no save.
+- **Esteira e tubulação subterrâneas** (`tunnel` em `machines.json`: 5 e 10 tiles): duas peças iguais,
+  viradas para o mesmo lado e alinhadas, formam um túnel; a de trás é a entrada, a da frente a saída, e o
+  que houver entre elas não atrapalha. Numa fila de várias, emparelham de duas em duas (1ª com 2ª, 3ª com
+  4ª). Sozinha, a peça funciona como uma comum. Na tela, uma linha tracejada liga as pontas, e a prévia e a
+  inspeção dizem se a peça é entrada, saída ou está sem par.
 
 Fluidos (líquidos e gases):
 - Tubos e tanques encostados formam uma **rede**: um só fluido, capacidade somada (tubo 100, tanque
@@ -95,7 +106,7 @@ Fluidos (líquidos e gases):
 - **Bomba de tubulação** (200/s × velocidade) leva da rede de trás para a da frente, mesmo contra
   uma rede mais cheia. **Válvula de retenção** só deixa passar para a frente, até igualar o nível.
   As duas separam as redes, então cada lado pode ter um fluido.
-- A tubulação subterrânea, por enquanto, é um tubo comum. Papéis em `machines.json`: `pipe`, `tank`,
+- A tubulação subterrânea junta as duas pontas na mesma rede. Papéis em `machines.json`: `pipe`, `tank`,
   `pump`, `valve`; materiais podem ter `color`.
 
 - Cliente → servidor: `{type:"view", cx0, cy0, cx1, cy1}` (região vista, até 16x16 chunks); o
@@ -235,7 +246,7 @@ O estado vai como JSON (`WorldState`, com `formatVersion`): ao mudar o formato, 
 
 ## Testes de tela
 
-`python tools/uitest/energia.py` joga pelo navegador (Playwright com o Chrome instalado) num servidor e
+`python tools/uitest/energia.py` e `python tools/uitest/logistica.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e
 banco temporários, confere a tela e tira capturas. Detalhes em `tools/uitest/README.md`.
 
 ## Adicionar conteúdo

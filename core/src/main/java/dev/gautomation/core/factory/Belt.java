@@ -10,6 +10,9 @@ import java.util.List;
  * Esteira de uma faixa. Os itens andam da entrada (0) para a saída (1) e mantêm distância mínima;
  * na saída, passam para o que estiver na frente. Esteiras aceitam itens de trás e dos lados, nunca
  * da construção para a qual apontam (seria uma esteira de frente para a outra).
+ * <p>
+ * Esteira subterrânea ({@code tunnel} > 0): a entrada de um túnel entrega na saída, por baixo do que houver
+ * entre as duas ({@link Tunnels}); sozinha, funciona como esteira comum.
  */
 final class Belt extends Entity {
 
@@ -38,8 +41,12 @@ final class Belt extends Entity {
             pos[i] = Math.max(pos[i], Math.min(pos[i] + step, limit));
         }
         if (count > 0 && pos[0] >= 1.0) {
-            List<Entity> f = front();
-            if (!f.isEmpty() && f.getFirst().insert(items[0], this)) removeFirst();
+            Entity target = Tunnels.isTunnel(this) && Tunnels.isEntrance(this) ? Tunnels.peer(this) : null;
+            if (target == null) {
+                List<Entity> f = front();
+                target = f.isEmpty() ? null : f.getFirst();
+            }
+            if (target != null && target.insert(items[0], this)) removeFirst();
         }
     }
 

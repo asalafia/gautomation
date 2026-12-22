@@ -35,12 +35,15 @@ class UI:
             return null; }""", [machine, ox, oy])
 
     def tool(self, machine):
+        if self.ev("m => game.tool === m", machine):
+            return   # clicar de novo na mesma ferramenta a desligaria
         kind = self.ev("m => game.machines[m].kind", machine)
         self.page.click(f'#toolTabs [data-kind="{kind}"]')
         self.page.click(f'#toolRow [data-tool="{machine}"]')
 
-    def place(self, machine, ox, oy, shot=None):
+    def place(self, machine, ox, oy, shot=None, rotation=0):
         self.tool(machine)
+        self.ev("r => { game.rotation = r; }", rotation)
         xy = self.screen_for(machine, ox, oy)
         assert xy, (machine, ox, oy)
         self.page.mouse.move(*xy)
@@ -55,6 +58,7 @@ class UI:
             ok = True
         except Exception:
             ok = False
+            self.last_hint += " | aviso na tela: " + self.page.inner_text("#toast")
         return ok
 
     def building_at(self, x, y):

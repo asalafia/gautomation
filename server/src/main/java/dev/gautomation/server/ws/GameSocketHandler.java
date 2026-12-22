@@ -47,6 +47,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *       O sucesso chega a todos como evento; a recusa volta só para quem pediu, como
  *       {@code {type:"rejected", reqId, reason, message}}.</li>
  *   <li>cliente → servidor: {@code {type:"setRecipe", reqId, id, recipe}} (recipe null limpa),
+ *       {@code {type:"setFilter", reqId, id, item}} (divisor com filtro; item null tira),
  *       {@code {type:"inspect", id}} → resposta {@code inspect}, e {@code {type:"view", cx0, cy0, cx1, cy1}}:
  *       a região que o cliente está vendo. Para ela o servidor manda {@code state} periodicamente:
  *       {@code m: [[id, status, progresso, receita]]}, {@code b: [[id, velocidade, item, pos, item, pos...]]},
@@ -135,7 +136,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
         }
         String type = msg.path("type").asString("");
         long reqId = msg.path("reqId").asLong(0);
-        if (!List.of("place", "remove", "setRecipe", "inspect", "view", "research", "collect", "stopCollect", "take",
+        if (!List.of("place", "remove", "setRecipe", "setFilter", "inspect", "view", "research", "collect", "stopCollect", "take",
                 "move", "deposit", "withdraw", "refuel").contains(type)) {
             send(safe, Map.of("type", "error", "message", "Tipo de mensagem desconhecido: " + type));
             return;
@@ -194,6 +195,15 @@ public class GameSocketHandler extends TextWebSocketHandler {
                 String recipe = msg.path("recipe").isString() ? msg.path("recipe").asString() : null;
                 world.enqueue(w -> {
                     Factory.RecipeProblem p = w.setRecipe(id, recipe);
+                    if (p != null) send(safe, rejected(reqId, p.name(), p.message()));
+                });
+                return;
+            }
+            case "setFilter" -> {
+                long id = msg.path("id").asLong(0);
+                String item = msg.path("item").isString() ? msg.path("item").asString() : null;
+                world.enqueue(w -> {
+                    Factory.RecipeProblem p = w.setFilter(id, item);
                     if (p != null) send(safe, rejected(reqId, p.name(), p.message()));
                 });
                 return;

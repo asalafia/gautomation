@@ -65,6 +65,7 @@ final class Fluids {
                         if (n instanceof Pipe q && seen.add(q)) queue.add(q);
                     }
                 }
+                if (Tunnels.peer(p) instanceof Pipe q && seen.add(q)) queue.add(q);   // tubo subterrâneo
             }
             Map<String, Double> totals = new TreeMap<>();
             for (Pipe p : members) {

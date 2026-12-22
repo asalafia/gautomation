@@ -27,6 +27,8 @@ import java.util.Map;
  *                      descarrega. 0 = não usa energia
  * @param wire          poste: até que distância (em tiles, entre centros) ele se liga a outros postes
  * @param supply        poste: raio da área que ele abastece; uma máquina com algum tile dentro fica ligada
+ * @param tunnel        esteira ou tubo subterrâneo: quantos tiles pode passar por baixo até a outra ponta.
+ *                      0 = peça comum
  */
 public record Machine(
         String id,
@@ -45,7 +47,8 @@ public record Machine(
         Map<String, Double> fuel,
         double power,
         double wire,
-        int supply) {
+        int supply,
+        int tunnel) {
 
     /** Maior lado permitido, em tiles. Uma máquina cobre no máximo 2x2 chunks. */
     public static final int MAX_SIZE = 16;
@@ -68,7 +71,14 @@ public record Machine(
                    boolean startUnlocked, boolean virtual, int width, int height, String role, int capacity,
                    Map<String, Integer> cost, Map<String, Double> fuel) {
         this(id, name, kind, tier, categories, speed, startUnlocked, virtual, width, height, role, capacity, cost, fuel,
-                0, 0, 0);
+                0, 0, 0, 0);
+    }
+
+    public Machine(String id, String name, String kind, int tier, List<String> categories, double speed,
+                   boolean startUnlocked, boolean virtual, int width, int height, String role, int capacity,
+                   Map<String, Integer> cost, Map<String, Double> fuel, double power, double wire, int supply) {
+        this(id, name, kind, tier, categories, speed, startUnlocked, virtual, width, height, role, capacity, cost, fuel,
+                power, wire, supply, 0);
     }
 
     public boolean isGenerator() {

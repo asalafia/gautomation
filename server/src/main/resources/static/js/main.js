@@ -376,6 +376,7 @@ function renderInspect(msg) {
           ` <span class="muted">/ ${msg.capacity}</span></div>`;
       html += `<div class="bar"><div style="width:${Math.min(100, fill * 100)}%;background:${msg.fluid ? itemColor(msg.fluid) : "#7cc35a"}"></div></div>`;
       html += `<div class="row muted">Rede de ${msg.networkSize} peça${msg.networkSize === 1 ? "" : "s"} (tubos e tanques encostados).</div>`;
+      html += tunnelHtml(msg.id);
     } else if (msg.kind === "pump" || msg.kind === "valve") {
       html += `<div class="row">${msg.flow > 0 && msg.fluid ? `Passando: ${amountsF(msg.fluid, msg.flow)}/s` : "<span class='muted'>Parada</span>"}</div>`;
       html += `<div class="row muted">${msg.kind === "pump"
@@ -400,11 +401,18 @@ function renderInspect(msg) {
       }
       html += `<div class="row muted">Recebe por esteira (ou tubo, para fluidos) só o que a pesquisa atual ainda precisa. ` +
           `Entregues até agora: ${msg.capacity}.</div>`;
-    } else if (msg.kind === "belt" || msg.kind === "splitter") {
+    } else if (msg.kind === "belt" || msg.kind === "splitter" || msg.kind === "filter") {
       const count = {};
       for (const it of msg.items) count[it.item] = (count[it.item] || 0) + 1;
       html += `<div class="row">Levando: ${amounts(count, "nada")}</div>`;
       if (msg.kind === "splitter") html += `<div class="row muted">Distribui os itens entre as saídas da frente.</div>`;
+      if (msg.kind === "filter") {
+        renderFilterChoice(recipeBox, msg);
+        html += `<div class="row muted">${msg.recipe
+            ? `${escapeHtml(itemName(msg.recipe))} sai só pela saída da esquerda (olhando na direção da seta); o resto, só pela da direita.`
+            : "Sem filtro: divide como o divisor comum. Escolha um item para separá-lo à esquerda."}</div>`;
+      }
+      html += tunnelHtml(msg.id);
     } else {
       html += `<div class="row muted">Esta construção ainda não funciona (tubos, tanques e pesquisa vêm depois).</div>`;
     }
@@ -461,6 +469,97 @@ function fuelHtml(msg) {
 const isFluid = id => game.materials[id] && game.materials[id].state !== "solido";
 const amountsF = (fluid, qty) =>
     `<span class="chip"><i style="background:${itemColor(fluid)}"></i>${Math.round(qty)} ${escapeHtml(itemName(fluid))}</span>`;
+
+/** Seletor do item do divisor com filtro: os materiais sólidos, refeito só ao trocar de divisor. */
+function renderFilterChoice(box, msg) {
+  let sel = box.querySelector("select");
+  if (!sel || game.inspectOptionsKey !== "filter:" + msg.id) {
+    box.innerHTML = "<label class='row'>Filtro: <select></select></label>";
+    sel = box.querySelector("select");
+    const solids = Object.values(game.materials).filter(m => m.state === "solido")
+        .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name));
+    sel.innerHTML = "<option value=''>— nenhum —</option>" + solids
+        .map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join("");
+    sel.onchange = () => {
+      sendCommand({ type: "setFilter", id: game.selected, item: sel.value || null });
+      setTimeout(requestInspect, 150);
+    };
+    game.inspectOptionsKey = "filter:" + msg.id;
+  }
+  if (document.activeElement !== sel) sel.value = msg.recipe || "";
+}
+
+// ---------- túneis (mesma regra do servidor, em Tunnels.java) ----------
+const DIR_STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const tunnelLength = b => (game.machines[b.machine] || {}).tunnel || 0;
+
+/** A próxima peça igual, virada para o mesmo lado, na direção step (1 frente, -1 trás), até tunnel+1 tiles. */
+function tunnelNeighbour(b, step) {
+  const [dx, dy] = DIR_STEP[b.rotation];
+  for (let k = 1; k <= tunnelLength(b) + 1; k++) {
+    const id = game.occupied.get(key(b.x + dx * step * k, b.y + dy * step * k));
+    const o = id !== undefined && game.buildings.get(id);
+    if (o && o.id !== b.id && o.machine === b.machine && o.rotation === b.rotation) return o;
+  }
+  return null;
+}
+
+function tunnelIsEntrance(b) {
+  if (!tunnelLength(b)) return false;
+  let behind = 0;
+  for (let o = tunnelNeighbour(b, -1); o && behind < 1000; o = tunnelNeighbour(o, -1)) behind++;
+  return behind % 2 === 0 && !!tunnelNeighbour(b, 1);
+}
+
+function tunnelPeer(b) {
+  if (!tunnelLength(b)) return null;
+  if (tunnelIsEntrance(b)) return tunnelNeighbour(b, 1);
+  const back = tunnelNeighbour(b, -1);
+  return back && tunnelIsEntrance(back) ? back : null;
+}
+
+function tunnelHtml(id) {
+  const b = game.buildings.get(id);
+  if (!b || !tunnelLength(b)) return "";
+  const peer = tunnelPeer(b);
+  const dist = peer ? Math.abs(peer.x - b.x) + Math.abs(peer.y - b.y) - 1 : 0;
+  if (!peer) return `<div class="row muted">Sem par: ponha outra igual, virada para o mesmo lado, até ` +
+      `${tunnelLength(b)} tiles à frente (a de trás é a entrada). Sozinha, funciona como peça comum.</div>`;
+  return `<div class="row">${tunnelIsEntrance(b) ? "Entrada" : "Saída"} de túnel · passa por baixo de ${dist} tile${dist === 1 ? "" : "s"}</div>`;
+}
+
+/** Linha tracejada entre as pontas de cada túnel visível. */
+function drawTunnels(s, visible) {
+  ctx.save();
+  ctx.setLineDash([Math.max(3, s * 0.2), Math.max(3, s * 0.2)]);
+  ctx.lineWidth = Math.max(1, s * 0.08);
+  ctx.strokeStyle = "rgba(232,227,211,.55)";
+  ctx.beginPath();
+  for (const b of visible) {
+    if (!tunnelLength(b) || !tunnelIsEntrance(b)) continue;
+    const peer = tunnelNeighbour(b, 1);
+    const a = worldToScreen(b.x + 0.5, b.y + 0.5), c = worldToScreen(peer.x + 0.5, peer.y + 0.5);
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(c.x, c.y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Aviso da prévia para peças subterrâneas. */
+function tunnelHint(machineId, x, y) {
+  const m = game.machines[machineId];
+  if (!m || !m.tunnel) return "";
+  const probe = { id: -1, machine: machineId, x, y, rotation: game.rotation };
+  const back = tunnelNeighbour(probe, -1);
+  let behind = 0;
+  for (let o = back; o && behind < 1000; o = tunnelNeighbour(o, -1)) behind++;
+  if (back && behind % 2 === 1) {   // a fila atrás tem uma entrada esperando a saída
+    const dist = Math.abs(back.x - x) + Math.abs(back.y - y) - 1;
+    return ` · fecha o túnel (${dist} tile${dist === 1 ? "" : "s"} por baixo)`;
+  }
+  return ` · entrada de túnel: a saída vai até ${m.tunnel} tiles à frente, virada para o mesmo lado`;
+}
 
 /** O seletor de receita só é refeito quando as opções mudam, para não fechar enquanto o jogador escolhe. */
 function renderRecipeChoice(box, msg) {
@@ -1053,6 +1152,7 @@ function drawBuildings() {
   }
   // itens por cima de tudo, para não sumirem sob a esteira seguinte
   for (const b of visible) if (isBelt(b.machine)) drawBeltItems(b, s, now);
+  drawTunnels(s, visible);
   drawPower(s, visiblePoles);
   drawSelection(s);
 }
@@ -1160,7 +1260,7 @@ function drawCursor() {
   drawBuilding({ machine: game.tool, x: p.x, y: p.y, rotation: game.rotation }, s, 0.45,
       problem ? "#e86a5a" : "#7cc35a");
   hint.textContent = `${game.machines[game.tool].name} ${p.w}x${p.h} · custo: ${costText(buildCost(game.tool))}` +
-      (problem ? ` · ${problem}` : powerHint(game.tool, p.x, p.y, p.w, p.h));
+      (problem ? ` · ${problem}` : powerHint(game.tool, p.x, p.y, p.w, p.h) + tunnelHint(game.tool, p.x, p.y));
 }
 
 // ---------- personagem ----------

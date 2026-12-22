@@ -6,7 +6,7 @@ import dev.gautomation.core.model.Machine;
 /**
  * Tubo ou tanque: guarda fluido como parte de uma {@link FluidNetwork}. Enquanto a rede existe, o
  * conteúdo é dela; aqui fica só a parte de cada peça, usada para salvar e para refazer as redes.
- * A tubulação subterrânea, por enquanto, é um tubo comum.
+ * A tubulação subterrânea também se liga à outra ponta do túnel ({@link Tunnels}).
  */
 final class Pipe extends Entity {
 
