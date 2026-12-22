@@ -63,7 +63,11 @@ class UI:
     def inspect(self, x, y, shot=None, wait=1.0):
         self.page.keyboard.press("Escape")
         s = self.ev("([x, y]) => { const p = worldToScreen(x + 0.5, y + 0.5); return [p.x, p.y]; }", [x, y])
-        self.page.mouse.click(*s)
+        covered = self.ev("([px, py]) => document.elementFromPoint(px, py)?.id !== 'view'", s)
+        if covered:   # um painel cobre o tile: seleciona direto, como o clique faria
+            self.ev("([x, y]) => select(game.occupied.get(key(x, y)) ?? null)", [x, y])
+        else:
+            self.page.mouse.click(*s)
         time.sleep(wait)
         text = self.page.inner_text("#inspect")
         if shot: self.page.screenshot(path=OUT + "/" + shot)

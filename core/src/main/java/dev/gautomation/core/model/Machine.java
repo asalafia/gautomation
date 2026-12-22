@@ -16,13 +16,15 @@ import java.util.Map;
  * @param role          papel na simulação: {@code belt}, {@code splitter}, {@code storage}, {@code pipe},
  *                      {@code tank}, {@code pump}, {@code valve}, {@code lab}; vazio = decidido pelas categorias
  *                      (com categorias é produtora; sem, não faz nada)
- * @param capacity      itens que cabem (armazenamento) ou unidades de fluido (tubo, tanque)
+ * @param capacity      itens que cabem (armazenamento), unidades de fluido (tubo, tanque) ou kJ de energia
+ *                      (acumulador)
  * @param cost          material → quantidade paga ao construir (e devolvida ao remover)
  * @param fuel          combustível que a máquina queima para funcionar: material → segundos de trabalho por
  *                      unidade. Vazio = não precisa de combustível. Num gerador ({@code generator}) é o que
  *                      ele queima, sólido ou fluido, e os segundos valem a plena carga
  * @param power         kW: o que a máquina consome da rede elétrica para trabalhar a toda velocidade, ou, num
- *                      gerador, o máximo que ele fornece. 0 = não usa energia
+ *                      gerador, o máximo que ele fornece; num acumulador, o máximo que ele carrega ou
+ *                      descarrega. 0 = não usa energia
  * @param wire          poste: até que distância (em tiles, entre centros) ele se liga a outros postes
  * @param supply        poste: raio da área que ele abastece; uma máquina com algum tile dentro fica ligada
  */
@@ -49,7 +51,7 @@ public record Machine(
     public static final int MAX_SIZE = 16;
 
     public static final java.util.Set<String> ROLES = java.util.Set.of("belt", "splitter", "storage", "pipe", "tank", "pump", "valve", "lab",
-            "generator", "pole");
+            "generator", "pole", "accumulator");
 
     public Machine {
         if (role != null && role.isBlank()) role = null;
@@ -77,8 +79,12 @@ public record Machine(
         return "pole".equals(role);
     }
 
-    /** Consome energia da rede (não é gerador e tem {@code power}). */
+    public boolean isAccumulator() {
+        return "accumulator".equals(role);
+    }
+
+    /** Consome energia da rede: uma produtora (sem papel) com {@code power}. */
     public boolean usesPower() {
-        return power > 0 && !isGenerator();
+        return power > 0 && role == null;
     }
 }

@@ -109,7 +109,14 @@ Fluidos (líquidos e gases):
 A primeira eletricidade vem com a pesquisa **Energia a Vapor** (tier 2, depois de Vapor), que libera
 o **Motor a Vapor** e o **Poste Elétrico**. A montagem básica: bomba de água → caldeira → motor a vapor,
 com um poste que alcance o motor e as máquinas. O código fica em `core/.../factory` (`Power`,
-`PowerNetwork`, `Generator`, `Pole`).
+`PowerNetwork`, `Generator`, `Pole`, `Accumulator`).
+
+No tier 3 vêm mais duas peças:
+- **Turbina a Gás** (pesquisa Turbina a Gás, depois de Destilação e Eletrônica): 3x3, gera 2400 kW e
+  queima 2,5 de metano por segundo a plena carga, sem água. Cada metano rende cerca do dobro do que
+  renderia virando vapor na caldeira.
+- **Acumulador** (pesquisa Acumuladores, depois de Química Básica): 2x2, guarda 5 MJ e carrega ou
+  descarrega até 300 kW.
 
 - **Quem usa energia:** as máquinas com `power` (kW) em `machines.json`. São a Montadora I e II, as
   refinarias, a planta química, o eletrolisador, as mineradoras II e III, as câmaras de plasma e
@@ -122,6 +129,9 @@ com um poste que alcance o motor e as máquinas. O código fica em `core/.../fac
   a plena carga por unidade; pode ser fluido). Só queimam o que a rede usa: a meia carga, o combustível
   dura o dobro. O motor a vapor gera 900 kW e gasta 10 de vapor por segundo a plena carga, o que uma
   caldeira produz. Ele puxa vapor dos tubos encostados em qualquer lado. `fuel_efficiency` vale aqui também.
+- **Acumuladores** (`role: "accumulator"`, `capacity` em kJ, `power` = carga/descarga máxima): a cada
+  tick os geradores atendem as máquinas primeiro. O que eles ainda podem dar carrega os acumuladores, e
+  quando não dão conta, os acumuladores cobrem a diferença. Acumulador vazio sozinho não dá energia.
 - **Falta de energia:** todas as máquinas da rede desaceleram na mesma proporção. Com 60% da energia
   pedida, rodam a 60% da velocidade. Sem gerador, sem combustível ou fora de qualquer poste, a máquina
   fica "Sem energia" e nem começa o ciclo.

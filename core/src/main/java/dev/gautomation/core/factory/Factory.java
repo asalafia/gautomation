@@ -112,6 +112,7 @@ public final class Factory {
         if ("lab".equals(role)) return new Lab(this, b, m);
         if ("generator".equals(role)) return new Generator(this, b, m);
         if ("pole".equals(role)) return new Pole(this, b, m);
+        if ("accumulator".equals(role)) return new Accumulator(this, b, m);
         if (role == null && !m.categories().isEmpty()) return new Producer(this, b, m);
         return null;
     }
@@ -171,6 +172,7 @@ public final class Factory {
                 case Belt belt -> belts.add(new FactoryView.BeltView(b.id(), belt.speedPerTick(), belt.items()));
                 case Splitter s -> { }
                 case Generator g -> machines.add(new FactoryView.MachineView(b.id(), g.status(), g.load(), null));
+                case Accumulator a -> machines.add(new FactoryView.MachineView(b.id(), a.status(), a.fraction(), null));
                 case Storage s -> storages.add(new FactoryView.StorageView(b.id(), s.total(), s.machine.capacity()));
                 case Pipe p -> {
                     FluidNetwork n = fluids.of(p);
@@ -202,6 +204,11 @@ public final class Factory {
                     g.load(), 0, List.of(), Generator.FLUID_CAP, g.fluid(), Math.round(g.fluidStock() * 10) / 10.0, 0, 0,
                     List.copyOf(m.fuel().keySet()), Map.copyOf(g.fuel()), Math.round(g.fuelSeconds() * 10) / 10.0,
                     powerInfo(e));
+        }
+        if (e instanceof Accumulator a) {
+            return new FactoryView.Inspect(id, m.id(), "accumulator", a.status(), null, List.of(), Map.of(), Map.of(),
+                    a.fraction(), 0, List.of(), m.capacity(), null, Math.round(a.stored()), 0, 0,
+                    List.of(), Map.of(), 0, powerInfo(e));
         }
         if (e instanceof Pole) {
             return new FactoryView.Inspect(id, m.id(), "pole", null, null, List.of(), Map.of(), Map.of(), 0, 0, List.of(), 0,
@@ -236,14 +243,16 @@ public final class Factory {
     }
 
     private FactoryView.PowerInfo powerInfo(Entity e) {
-        boolean gen = e instanceof Generator;
-        if (!gen && !(e instanceof Pole) && !(e.machine.usesPower() && !research.unlockAll())) return null;
+        boolean grid = e instanceof Generator || e instanceof Pole || e instanceof Accumulator;
+        if (!grid && !(e.machine.usesPower() && !research.unlockAll())) return null;
         PowerNetwork n = power.of(e);
         double kw = e.machine.power();
         double load = e instanceof Generator g ? g.load() : 0;
-        if (n == null) return new FactoryView.PowerInfo(kw, false, 0, load, 0, 0, 0, 0, 0, 0);
+        double flow = e instanceof Accumulator a ? a.flow() : 0;
+        if (n == null) return new FactoryView.PowerInfo(kw, false, 0, load, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         return new FactoryView.PowerInfo(kw, true, round(n.satisfaction), round(load), round(n.capacity), round(n.demand),
-                round(n.supplied), n.poles.size(), n.consumers.size(), n.generators.size());
+                round(n.supplied), n.poles.size(), n.consumers.size(), n.generators.size(), round(n.reserve),
+                round(n.charging), Math.round(n.stored()), n.storage(), n.accumulators.size(), round(flow));
     }
 
     private static double round(double v) {

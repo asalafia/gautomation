@@ -70,6 +70,8 @@ const STATUS = [
   { id: "NO_FUEL", label: "Sem combustível", color: "#c95ae0" },
   { id: "NO_POWER", label: "Sem energia", color: "#e0457a" },
   { id: "IDLE", label: "Sem consumo", color: "#8b94a3" },
+  { id: "CHARGING", label: "Carregando", color: "#4ad0e0" },
+  { id: "DISCHARGING", label: "Descarregando", color: "#e0b43a" },
 ];
 const STATUS_BY_ID = Object.fromEntries(STATUS.map(s => [s.id, s]));
 let ws = null;
@@ -355,6 +357,17 @@ function renderInspect(msg) {
   } else if (msg.kind === "pole") {
     recipeBox.innerHTML = "";
     html += powerHtml(msg);
+  } else if (msg.kind === "accumulator") {
+    recipeBox.innerHTML = "";
+    const st = msg.status === "IDLE" ? { color: "#8b94a3", label: msg.progress >= 0.999 ? "Cheio" : "Parado" }
+        : (STATUS_BY_ID[msg.status] || STATUS[1]);
+    const flow = msg.power ? Math.abs(Math.round(msg.power.flow)) : 0;
+    html += `<div class="row"><span class="dot" style="background:${st.color}"></span>${escapeHtml(st.label)}` +
+        (flow ? ` <span class="muted">· ${flow} kW</span>` : "") + `</div>`;
+    html += `<div class="row">Guardado: ${energyText(msg.amount)} <span class="muted">de ${energyText(msg.capacity)}</span></div>`;
+    html += `<div class="bar"><div style="width:${Math.round(msg.progress * 100)}%;background:#4ad0e0"></div></div>`;
+    html += `<div class="row muted">Carrega com a energia que sobra nos geradores e descarrega quando eles não dão conta.</div>`;
+    html += powerHtml(msg);
   } else {
     recipeBox.innerHTML = "";
     if (msg.kind === "pipe" || msg.kind === "tank") {
@@ -399,6 +412,11 @@ function renderInspect(msg) {
   body.innerHTML = html;
 }
 
+/** kJ em texto: 850 kJ, 4,2 MJ. */
+function energyText(kj) {
+  return kj >= 1000 ? `${(kj / 1000).toFixed(1).replace(".", ",")} MJ` : `${Math.round(kj)} kJ`;
+}
+
 /** Energia da construção e da rede dela. */
 function powerHtml(msg) {
   const p = msg.power;
@@ -417,7 +435,14 @@ function powerHtml(msg) {
       (p.demand > p.capacity + 0.5 ? ` <span class="muted">(pedidos ${Math.round(p.demand)} kW)</span>` : "") + `</div>`;
   html += `<div class="bar"><div style="width:${pct}%;background:${p.demand > p.capacity + 0.5 ? "#e0457a" : "#4ad0e0"}"></div></div>`;
   html += `<div class="row muted">${p.poles} poste${p.poles === 1 ? "" : "s"} · ${p.generators} gerador${p.generators === 1 ? "" : "es"}` +
+      (p.accumulators ? ` · ${p.accumulators} acumulador${p.accumulators === 1 ? "" : "es"}` : "") +
       ` · ${p.consumers} máquina${p.consumers === 1 ? "" : "s"}</div>`;
+  if (p.accumulators) {
+    const dir = p.charging > 0.5 ? ` · carregando ${Math.round(p.charging)} kW`
+        : p.charging < -0.5 ? ` · descarregando ${Math.round(-p.charging)} kW` : "";
+    html += `<div class="row">Acumuladores: ${energyText(p.stored)} de ${energyText(p.storage)}` +
+        `<span class="muted">${dir}</span></div>`;
+  }
   if (!p.generators) html += `<div class="row muted">Nenhum gerador na rede: ponha um motor a vapor na área de um poste.</div>`;
   return html;
 }
@@ -798,7 +823,7 @@ function drawBuilding(b, s, alpha, outline) {
   ctx.lineWidth = Math.max(1, s * 0.06);
   ctx.strokeRect(p.x + inset, p.y + inset, w * s - 2 * inset, h * s - 2 * inset);
   if (s < 8) return;
-  const hasFront = m.role !== "storage" && m.role !== "tank" && m.role !== "generator";
+  const hasFront = !["storage", "tank", "generator", "accumulator"].includes(m.role);
   if (!hasFront) {
     if (s * Math.min(w, 3) >= 60 && m.role !== "tank") {   // o tanque escreve o nome sobre o nível
       ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
@@ -1044,7 +1069,7 @@ function inPoleSupply(x, y, w, h) {
 /** Ferramenta ou seleção que pede para ver as áreas dos postes. */
 function showsPowerAreas() {
   const tool = game.tool && game.machines[game.tool];
-  if (tool && (tool.role === "pole" || tool.role === "generator" || tool.power > 0)) return true;
+  if (tool && (tool.role === "pole" || tool.power > 0)) return true;
   const sel = game.selected !== null && game.buildings.get(game.selected);
   return !!(sel && (isPole(sel.machine) || (game.machines[sel.machine] || {}).power > 0));
 }
@@ -1099,8 +1124,9 @@ function powerHint(machineId, x, y, w, h) {
     const n = [...game.buildings.values()].filter(b => isPole(b.machine) && polesLink(fake, b)).length;
     return n ? ` · liga a ${n} poste${n === 1 ? "" : "s"}` : " · nenhum poste ao alcance";
   }
-  if ((m.role === "generator" || m.power > 0) && !inPoleSupply(x, y, w, h)) {
-    return m.role === "generator" ? " · fora da área de postes" : " · sem energia aqui: ponha um poste perto";
+  if (m.power > 0 && !inPoleSupply(x, y, w, h)) {
+    return m.role === "generator" || m.role === "accumulator" ? " · fora da área de postes"
+        : " · sem energia aqui: ponha um poste perto";
   }
   return "";
 }
@@ -1431,7 +1457,9 @@ function initBuildTools(data) {
       b.dataset.tool = m.id;
       b.dataset.baseTitle = `${m.name} · tier ${m.tier} · ${m.width}x${m.height}` +
           (game.extractable[m.id].size ? " · fica sobre uma jazida" : "") +
-          (m.role === "generator" ? ` · gera até ${m.power} kW` : m.power > 0 ? ` · consome ${m.power} kW` : "") +
+          (m.role === "generator" ? ` · gera até ${m.power} kW`
+              : m.role === "accumulator" ? ` · guarda ${m.capacity / 1000} MJ, até ${m.power} kW`
+              : m.power > 0 ? ` · consome ${m.power} kW` : "") +
           (m.role === "pole" ? ` · liga postes a até ${m.wire} tiles, abastece ${2 * m.supply + 1}x${2 * m.supply + 1}` : "");
       b.innerHTML = `${m.name} <span class="muted">${m.width}x${m.height}</span>`;
       b.style.borderLeftColor = KIND_COLOR[kind] || "#ccc";

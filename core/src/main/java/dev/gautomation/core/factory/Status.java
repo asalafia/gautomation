@@ -8,7 +8,9 @@ public enum Status {
     OUTPUT_FULL("Saída cheia"),
     NO_FUEL("Sem combustível"),
     NO_POWER("Sem energia"),
-    IDLE("Sem consumo");
+    IDLE("Sem consumo"),
+    CHARGING("Carregando"),
+    DISCHARGING("Descarregando");
 
     private final String label;
 

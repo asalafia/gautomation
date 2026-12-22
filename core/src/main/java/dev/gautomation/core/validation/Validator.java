@@ -120,7 +120,10 @@ public final class Validator {
                 if (m.isPole() && (m.wire() <= 0 || m.supply() < 0)) {
                     issues.add(Issue.error("poste-invalido", "Poste '" + m.id() + "' precisa de wire > 0 e supply >= 0"));
                 }
-                if (m.usesPower() && m.role() != null) {
+                if (m.isAccumulator() && (m.power() <= 0 || m.capacity() <= 0)) {
+                    issues.add(Issue.error("acumulador-invalido", "Acumulador '" + m.id() + "' precisa de power > 0 e capacity > 0 (kJ)"));
+                }
+                if (m.power() > 0 && m.role() != null && !m.isGenerator() && !m.isAccumulator()) {
                     issues.add(Issue.warning("energia-ignorada", "Máquina '" + m.id() + "': só produtoras usam energia; o power dela é ignorado"));
                 }
                 if (m.role() != null && java.util.Set.of("storage", "pipe", "tank").contains(m.role()) && m.capacity() <= 0) {

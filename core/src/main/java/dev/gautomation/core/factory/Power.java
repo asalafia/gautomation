@@ -13,8 +13,8 @@ import java.util.Set;
  * <ul>
  *   <li>Dois postes se ligam se a distância entre os centros for no máximo o menor dos dois alcances
  *       ({@code wire}).</li>
- *   <li>Um poste abastece um quadrado de raio {@code supply} em volta dele; geradores e máquinas que usam
- *       energia com algum tile ali ficam na rede dele. Uma máquina alcançada por duas redes fica na primeira.</li>
+ *   <li>Um poste abastece um quadrado de raio {@code supply} em volta dele; geradores, acumuladores e máquinas
+ *       que usam energia com algum tile ali ficam na rede dele. Uma máquina alcançada por duas redes fica na primeira.</li>
  * </ul>
  */
 final class Power {
@@ -94,17 +94,19 @@ final class Power {
                     for (int x = x0; x <= x1; x++) {
                         Entity e = factory.at(x, y);
                         if (e == null || map.containsKey(e)) continue;
-                        if (e instanceof Generator || e.machine.usesPower()) reached.add(e);
+                        if (e instanceof Generator || e instanceof Accumulator || e.machine.usesPower()) reached.add(e);
                     }
                 }
             }
             List<Entity> consumers = new ArrayList<>();
             List<Generator> generators = new ArrayList<>();
+            List<Accumulator> accumulators = new ArrayList<>();
             for (Entity e : reached) {
                 if (e instanceof Generator g) generators.add(g);
+                else if (e instanceof Accumulator a) accumulators.add(a);
                 else consumers.add(e);
             }
-            PowerNetwork n = new PowerNetwork(members, consumers, generators);
+            PowerNetwork n = new PowerNetwork(members, consumers, generators, accumulators);
             for (Pole p : members) map.put(p, n);
             for (Entity e : reached) map.put(e, n);
             generators.forEach(g -> { g.setConnected(true); stillConnected.add(g); });
@@ -112,6 +114,7 @@ final class Power {
         }
         for (Entity e : factory.entities()) {
             if (e instanceof Generator g && !stillConnected.contains(g)) g.setConnected(false);
+            if (e instanceof Accumulator a && !map.containsKey(a)) a.disconnect();
         }
         networks = out;
         attached = map;

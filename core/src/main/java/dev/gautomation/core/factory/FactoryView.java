@@ -25,9 +25,16 @@ public record FactoryView(long tick, List<MachineView> machines, List<BeltView> 
      * @param capacity     kW que os geradores da rede podem dar agora
      * @param demand       kW pedidos pelas máquinas da rede
      * @param supplied     kW fornecidos
+     * @param reserve      kW que os acumuladores da rede podem dar agora
+     * @param charging     kW líquidos para os acumuladores (negativo = descarregando)
+     * @param stored       kJ guardados nos acumuladores da rede
+     * @param storage      kJ que cabem nos acumuladores da rede
+     * @param flow         acumulador: kW dele (negativo = descarregando)
      */
     public record PowerInfo(double machineKw, boolean connected, double satisfaction, double load, double capacity,
-                            double demand, double supplied, int poles, int consumers, int generators) {}
+                            double demand, double supplied, int poles, int consumers, int generators,
+                            double reserve, double charging, double stored, double storage, int accumulators,
+                            double flow) {}
 
     /** Tubo ou tanque. @param fill fração ocupada da rede dele (0..1); fluid null se vazia */
     public record PipeView(long id, String fluid, double fill) {}

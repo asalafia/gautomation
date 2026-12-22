@@ -162,4 +162,95 @@ class PowerTest {
         assertEquals(stock, after.fluidStock(), 1e-9);
         assertEquals(-1, copy.factory().refuel(b.get(1).id(), "carvao", 1), "o motor a vapor não queima carvão");
     }
+
+    @Test
+    void gasTurbineBurnsMethaneWithoutWater() {
+        World w = powered();
+        List<Building> b = placeLayout(w, 64,
+                new FactoryTest.Piece("tubulacao", -1, 0, 0),
+                new FactoryTest.Piece("turbina_gas", 0, 0, 0),
+                new FactoryTest.Piece("poste", 3, 1, 0),
+                new FactoryTest.Piece("montadora_1", 4, 0, 0));
+        Producer assembler = entity(w, b.get(3), Producer.class);
+        Generator turbine = entity(w, b.get(1), Generator.class);
+        assertNull(w.factory().setRecipe(b.get(3).id(), "engrenagem"));
+        FluidNetwork gas = FluidTest.net(w, b.get(0));
+        gas.offer("metano", 100);
+        for (int i = 0; i < 2 * Factory.TICKS_PER_SECOND; i++) {
+            feedGears(assembler);
+            w.tick();
+        }
+        assertEquals(Status.WORKING, assembler.status());
+        assertEquals(150.0 / 2400, turbine.load(), 1e-6);
+        // 2 s a 1/16 da carga, 0,4 s de plena carga por unidade (+10%): bem menos de 1 de metano queimado
+        assertTrue(turbine.fuelSeconds() > 8, "metano guardado: " + turbine.fuelSeconds() + " s");
+    }
+
+    /** Motor e montadora do {@link #steamLayout}, mais um acumulador 2x2 abaixo do motor, na área do poste. */
+    static List<Building> storageLayout(World w) {
+        return placeLayout(w, 64,
+                new FactoryTest.Piece("tubulacao", -1, 0, 0),
+                new FactoryTest.Piece("motor_vapor", 0, 0, 0),
+                new FactoryTest.Piece("poste", 2, 1, 0),
+                new FactoryTest.Piece("montadora_1", 3, 0, 0),
+                new FactoryTest.Piece("acumulador", 0, 3, 0));
+    }
+
+    @Test
+    void accumulatorChargesWithSurplusAndCoversTheShortage() {
+        World w = powered();
+        List<Building> b = storageLayout(w);
+        Accumulator acc = entity(w, b.get(4), Accumulator.class);
+        Producer assembler = entity(w, b.get(3), Producer.class);
+        assertSame(w.factory().power().of(acc), w.factory().power().of(assembler));
+        FluidTest.net(w, b.get(0)).offer("vapor", 100);
+        run(w, 2);
+        // ninguém consome: o motor carrega o acumulador a 300 kW (o máximo dele)
+        assertEquals(Status.CHARGING, acc.status());
+        assertEquals(300, acc.flow(), 1e-6);
+        assertTrue(acc.stored() > 500 && acc.stored() <= 600, "guardado: " + acc.stored());
+        assertEquals(300.0 / 900, entity(w, b.get(1), Generator.class).load(), 1e-6, "o motor gera só para carregar");
+
+        // sem motor, o acumulador sustenta a montadora
+        Building motor = b.get(1);
+        assertTrue(w.remove(motor.x(), motor.y()).isOk());
+        double before = acc.stored();
+        assertNull(w.factory().setRecipe(b.get(3).id(), "engrenagem"));
+        for (int i = 0; i < Factory.TICKS_PER_SECOND; i++) {
+            feedGears(assembler);
+            w.tick();
+        }
+        assertEquals(Status.WORKING, assembler.status());
+        assertEquals(Status.DISCHARGING, acc.status());
+        assertEquals(-150, acc.flow(), 1e-6);
+        assertEquals(1.0, w.factory().power().of(assembler).satisfaction, 1e-9);
+        assertTrue(acc.stored() < before - 100, "gastou: " + (before - acc.stored()));
+    }
+
+    @Test
+    void emptyAccumulatorAloneGivesNoPower() {
+        World w = powered();
+        List<Building> b = placeLayout(w, 64,
+                new FactoryTest.Piece("poste", 2, 1, 0),
+                new FactoryTest.Piece("montadora_1", 3, 0, 0),
+                new FactoryTest.Piece("acumulador", 0, 0, 0));
+        Producer assembler = entity(w, b.get(1), Producer.class);
+        assertNull(w.factory().setRecipe(b.get(1).id(), "engrenagem"));
+        feedGears(assembler);
+        run(w, 0.5);
+        assertEquals(Status.NO_POWER, assembler.status());
+        assertEquals(Status.IDLE, entity(w, b.get(2), Accumulator.class).status());
+    }
+
+    @Test
+    void storedEnergySurvivesSaveAndLoad() {
+        World w = powered();
+        List<Building> b = storageLayout(w);
+        FluidTest.net(w, b.get(0)).offer("vapor", 100);
+        run(w, 1);
+        double stored = entity(w, b.get(4), Accumulator.class).stored();
+        assertTrue(stored > 0);
+        World copy = new World(DATA, w.snapshot());
+        assertEquals(stored, entity(copy, b.get(4), Accumulator.class).stored(), 1e-6);
+    }
 }

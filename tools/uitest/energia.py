@@ -2,7 +2,7 @@
 Teste de tela da energia (fase 1), de ponta a ponta, num mundo novo:
   1. cria a conta pela tela de login e salva;
   2. no save: toda a pesquisa feita, material na mochila e no Núcleo;
-  3. pela tela: anda com o personagem e constrói tanque, motor a vapor, postes e duas montadoras,
+  3. pela tela: anda com o personagem e constrói tanque, motor a vapor, postes, acumulador e duas montadoras,
      conferindo os avisos da prévia e os painéis de inspeção;
   4. no save: vapor no tanque e placas na montadora; confere a rede funcionando.
 Capturas em tools/uitest/out. Sai com erro se alguma verificação falhar.
@@ -48,7 +48,7 @@ dump(WORK + "/snap.json")
 s = json.load(open(WORK + "/snap.json", encoding="utf-8"))
 s["research"]["completed"] = ["*"]
 s["research"]["stock"] = {"placa_ferro": 2000, "placa_cobre": 2000, "madeira": 1000, "minerio_ferro": 1000, "carvao": 1000}
-s["avatars"][0]["backpack"] = {"placa_ferro": 120, "placa_cobre": 60, "madeira": 30, "minerio_ferro": 30}
+s["avatars"][0]["backpack"] = {"placa_ferro": 120, "placa_cobre": 60, "madeira": 30, "minerio_ferro": 30, "enxofre": 10}
 json.dump(s, open(WORK + "/snap.json", "w", encoding="utf-8"))
 load(WORK + "/snap.json")
 
@@ -66,6 +66,7 @@ try:
         check(ui.place("poste", 8, 2, shot="11-poste-preview.png") and "nenhum poste ao alcance" in ui.last_hint,
               "primeiro poste: prévia avisa que não liga a nada")
         check(ui.place("montadora_1", 9, 2) and "sem energia" not in ui.last_hint, "montadora dentro da área")
+        check(ui.place("acumulador", 6, 0) and "fora da área" not in ui.last_hint, "acumulador dentro da área")
         pg.keyboard.press("Escape")
         pg.keyboard.down("d"); time.sleep(1.6); pg.keyboard.up("d")
         time.sleep(0.8)
@@ -116,10 +117,12 @@ try:
         check("Trabalhando" in text and "rede dando 100%" in text and "150 kW usados de 900 kW" in text,
               "montadora trabalhando com 150 de 900 kW")
         text = ui.inspect(6, 3, shot="21-motor-trabalhando.png")
-        check("Fornecendo 150 kW de 900 kW" in text, "motor fornece 150 kW")
+        check("Fornecendo 450 kW de 900 kW" in text, "motor fornece 150 kW à montadora e 300 kW ao acumulador")
+        text = ui.inspect(6, 0, shot="22-acumulador.png")
+        check("Carregando" in text and "300 kW" in text and "1 acumulador" in text, "acumulador carregando a 300 kW")
         time.sleep(6)
         text = ui.inspect(6, 3)
-        check("Sem consumo" in text, "saída da montadora cheia: o motor para de gastar")
+        check("Fornecendo 300 kW de 900 kW" in text, "saída da montadora cheia: o motor só carrega o acumulador")
         text = ui.inspect(3, 3)
         check("Vapor" in text, "o tanque continua com vapor")
         ui.close()
