@@ -10,7 +10,8 @@ public record GameData(
         Map<String, Resource> resources,
         Map<String, Machine> machines,
         Map<String, Recipe> recipes,
-        Map<String, Tech> techs) {
+        Map<String, Tech> techs,
+        Map<String, Goal> goals) {
 
     public GameData {
         packs = Norm.list(packs);
@@ -19,5 +20,12 @@ public record GameData(
         machines = Norm.map(machines);
         recipes = Norm.map(recipes);
         techs = Norm.map(techs);
+        goals = Norm.map(goals);
+    }
+
+    /** Dados sem metas. */
+    public GameData(List<PackManifest> packs, Map<String, Material> materials, Map<String, Resource> resources,
+                    Map<String, Machine> machines, Map<String, Recipe> recipes, Map<String, Tech> techs) {
+        this(packs, materials, resources, machines, recipes, techs, null);
     }
 }

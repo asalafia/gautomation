@@ -18,6 +18,9 @@ public sealed interface WorldEvent {
     /** Uma pesquisa foi concluída. */
     record Researched(long seq, String tech) implements WorldEvent {}
 
+    /** Uma meta de entrega foi cumprida: o mundo chegou ao nível {@code level}. */
+    record GoalReached(long seq, String goal, int level) implements WorldEvent {}
+
     /** Chunks recém-explorados, como [cx, cy, cx, cy...]: com a névoa, passam a aparecer no mapa. */
     record Explored(long seq, int[] chunks) implements WorldEvent {}
 }

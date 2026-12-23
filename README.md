@@ -6,7 +6,7 @@ Jogo de automação industrial 2D, pacífico e multiplayer. O servidor é autori
 
 ```
 data/               packs de dados (um subdiretório por pack, com pack.json)
-  base/             materiais, recursos do mapa, máquinas, receitas e árvore tecnológica
+  base/             materiais, recursos do mapa, máquinas, receitas, árvore tecnológica e metas
 core/               Java puro, sem Spring: modelo, carregador de packs, validador, simulação
 server/             Spring Boot: API REST, WebSocket, loop de ticks, frontend estático
 docs/               documentação; servida em /docs pelo servidor
@@ -189,6 +189,19 @@ A pesquisa é do mundo, compartilhada por todos (`core/.../research/Research.jav
 - Protocolo: `{type:"research", reqId, tech}` (null pausa). O servidor manda `research` (concluídas, atual,
   progresso, estoque) ao conectar e quando muda (no máximo 1 vez por segundo), e `researched` ao concluir.
 
+## Metas e níveis
+
+O mundo tem um nível, que sobe a cada meta de entrega cumprida (`core/.../goal/Goals.java`). As metas ficam em
+`goals.json`, uma por tier no pack base, e são compartilhadas por todos.
+
+- O botão **Entregar**, no painel de metas e pesquisa (P), passa do estoque do Núcleo para a meta tudo o que ela
+  ainda pede. Pode ser aos poucos, e o que foi entregue não volta. Não é automático porque o mesmo estoque paga
+  as pesquisas.
+- Cada meta dá bônus permanentes (`effects`, os mesmos tipos das pesquisas). As metas não bloqueiam pesquisas.
+- Depois da última meta o jogo continua. Saves anteriores ao formato 9 começam da primeira meta.
+- Protocolo: `{type:"deliverGoal", reqId}` → `done` ou `rejected`. O servidor manda `goals` (nível, cumpridas,
+  atual, entregue) ao conectar e quando muda, e `goalReached` ao cumprir.
+
 ## Personagem
 
 Cada jogador tem um personagem (`core/.../player/`), que nasce ao lado do Núcleo e fica salvo com o mundo
@@ -246,7 +259,7 @@ O estado vai como JSON (`WorldState`, com `formatVersion`): ao mudar o formato, 
 
 ## Testes de tela
 
-`python tools/uitest/energia.py` e `python tools/uitest/logistica.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e
+`python tools/uitest/energia.py`, `python tools/uitest/logistica.py` e `python tools/uitest/metas.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e
 banco temporários, confere a tela e tira capturas. Detalhes em `tools/uitest/README.md`.
 
 ## Adicionar conteúdo

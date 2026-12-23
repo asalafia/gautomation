@@ -17,6 +17,7 @@ import dev.gautomation.core.build.WorldEvent;
 import dev.gautomation.core.factory.BeltItem;
 import dev.gautomation.core.factory.Factory;
 import dev.gautomation.core.factory.FactoryView;
+import dev.gautomation.core.goal.Goals;
 import dev.gautomation.core.player.AvatarProblem;
 import dev.gautomation.core.player.AvatarView;
 import dev.gautomation.core.player.Outcome;
@@ -55,6 +56,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>pesquisa: {@code {type:"research", reqId, tech}} (null pausa). O servidor manda {@code research}
  *       (concluídas, atual, progresso, estoque do Núcleo) ao conectar e quando muda, e {@code researched} a todos
  *       ao concluir.</li>
+ *   <li>metas: {@code {type:"deliverGoal", reqId}} passa do estoque do Núcleo para a meta em andamento. O servidor
+ *       manda {@code goals} (nível, cumpridas, atual, entregue) ao conectar e quando muda, e {@code goalReached}
+ *       ({@code goal}, {@code level}) a todos ao cumprir.</li>
  *   <li>personagem: {@code {type:"move", dx, dy}} (direção, -1 a 1; 0, 0 para), {@code {type:"collect", reqId, x, y}}
  *       (começa a coletar à mão; continua até {@code {type:"stopCollect"}}), {@code {type:"deposit", reqId}} (mochila →
  *       Núcleo), {@code {type:"withdraw", reqId, item, qty}} (Núcleo → mochila), {@code {type:"take", reqId, id}}
@@ -89,6 +93,9 @@ public class GameSocketHandler extends TextWebSocketHandler {
     /** Pesquisa enviada por último a todos: o objeto e a versão. Só a thread do tick usa. */
     private Research sentResearch;
     private long sentResearchVersion = -1;
+    /** Metas enviadas por último a todos, como a pesquisa. */
+    private Goals sentGoals;
+    private long sentGoalsVersion = -1;
     /** Lado máximo da região de uma visão, em chunks (16x16, igual à API de chunks). */
     static final int MAX_VIEW = 16;
     private final World world;
@@ -118,6 +125,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
                 "ticksPerSecond", props.ticksPerSecond()));
         world.enqueue(w -> {
             send(safe, researchMessage(w.research()));
+            send(safe, goalsMessage(w.goals()));
             send(safe, meMessage(w.join(player.id(), player.name()), w));
         });
         broadcastPlayers();
@@ -136,7 +144,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
         }
         String type = msg.path("type").asString("");
         long reqId = msg.path("reqId").asLong(0);
-        if (!List.of("place", "remove", "setRecipe", "setFilter", "inspect", "view", "research", "collect", "stopCollect", "take",
+        if (!List.of("place", "remove", "setRecipe", "setFilter", "inspect", "view", "research", "deliverGoal", "collect", "stopCollect", "take",
                 "move", "deposit", "withdraw", "refuel").contains(type)) {
             send(safe, Map.of("type", "error", "message", "Tipo de mensagem desconhecido: " + type));
             return;
@@ -213,6 +221,16 @@ public class GameSocketHandler extends TextWebSocketHandler {
                 world.enqueue(w -> {
                     Research.Problem p = w.startResearch(tech);
                     if (p != null) send(safe, rejected(reqId, p.name(), p.message()));
+                });
+                return;
+            }
+            case "deliverGoal" -> {
+                world.enqueue(w -> {
+                    Goals.Delivery d = w.deliverGoal();
+                    if (d.isOk()) {
+                        send(safe, Map.of("type", "done", "reqId", reqId, "action", "deliverGoal", "count", d.count(),
+                                "completed", d.completed() != null));
+                    } else send(safe, rejected(reqId, d.problem().name(), d.problem().message()));
                 });
                 return;
             }
@@ -380,6 +398,11 @@ public class GameSocketHandler extends TextWebSocketHandler {
             case WorldEvent.Removed r -> { m.put("type", "removed"); m.put("building", r.building()); }
             case WorldEvent.Reset r -> m.put("type", "reset");
             case WorldEvent.Researched r -> { m.put("type", "researched"); m.put("tech", r.tech()); }
+            case WorldEvent.GoalReached g -> {
+                m.put("type", "goalReached");
+                m.put("goal", g.goal());
+                m.put("level", g.level());
+            }
             case WorldEvent.Explored x -> { m.put("type", "explored"); m.put("chunks", x.chunks()); }
         }
         broadcast(m);
@@ -403,6 +426,25 @@ public class GameSocketHandler extends TextWebSocketHandler {
         sentResearch = r;
         sentResearchVersion = r.version();
         broadcast(researchMessage(r));
+    }
+
+    private static Map<String, Object> goalsMessage(Goals g) {
+        Map<String, Object> m = new HashMap<>();
+        m.put("type", "goals");
+        m.put("level", g.level());
+        m.put("completed", List.copyOf(g.completed()));
+        m.put("current", g.current() == null ? null : g.current().id());
+        m.put("delivered", g.delivered());
+        return m;
+    }
+
+    /** Na thread do tick: manda as metas a todos se mudaram desde o último envio. */
+    public void broadcastGoalsIfChanged(World world) {
+        Goals g = world.goals();
+        if (g == sentGoals && g.version() == sentGoalsVersion) return;
+        sentGoals = g;
+        sentGoalsVersion = g.version();
+        broadcast(goalsMessage(g));
     }
 
     /** Janela de um segundo para limitar comandos por conexão. */

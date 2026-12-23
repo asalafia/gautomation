@@ -2,6 +2,7 @@ package dev.gautomation.core.sim;
 
 import dev.gautomation.core.build.Building;
 import dev.gautomation.core.factory.BuildingState;
+import dev.gautomation.core.goal.GoalState;
 import dev.gautomation.core.player.AvatarState;
 import dev.gautomation.core.research.ResearchState;
 
@@ -20,10 +21,11 @@ import java.util.SplittableRandom;
  * @param research       pesquisas concluídas e em andamento, e o estoque do Núcleo Central
  * @param avatars        personagens dos jogadores (posição e mochila)
  * @param explored       chunks explorados (névoa), como {@code Exploration.key}; null = calcular (saves antigos)
+ * @param goals          metas de entrega cumpridas e em andamento
  */
 public record WorldState(int formatVersion, long tick, long seed, List<Building> buildings, long nextBuildingId,
                          List<BuildingState> states, ResearchState research, List<AvatarState> avatars,
-                         List<Long> explored) {
+                         List<Long> explored, GoalState goals) {
 
     /**
      * Histórico do formato:
@@ -38,9 +40,10 @@ public record WorldState(int formatVersion, long tick, long seed, List<Building>
      *       construções; os personagens nascem quando cada jogador entrar.</li>
      *   <li>+ o que foi pago por cada construção ({@link Building#paid}). Nas anteriores fica null, e remover
      *       devolve o custo atual da máquina, como antes.</li>
+     *   <li>+ metas de entrega. Mundos anteriores começam da primeira meta.</li>
      * </ol>
      */
-    public static final int CURRENT_FORMAT = 8;
+    public static final int CURRENT_FORMAT = 9;
 
     public WorldState {
         buildings = buildings == null ? List.of() : List.copyOf(buildings);
@@ -49,6 +52,12 @@ public record WorldState(int formatVersion, long tick, long seed, List<Building>
         if (research == null) research = ResearchState.empty();
         avatars = avatars == null ? List.of() : List.copyOf(avatars);
         if (explored != null) explored = List.copyOf(explored);
+        if (goals == null) goals = GoalState.empty();
+    }
+
+    public WorldState(int formatVersion, long tick, long seed, List<Building> buildings, long nextBuildingId,
+                      List<BuildingState> states, ResearchState research, List<AvatarState> avatars, List<Long> explored) {
+        this(formatVersion, tick, seed, buildings, nextBuildingId, states, research, avatars, explored, null);
     }
 
     public WorldState(int formatVersion, long tick, long seed, List<Building> buildings, long nextBuildingId,
@@ -106,6 +115,11 @@ public record WorldState(int formatVersion, long tick, long seed, List<Building>
         }
         if (s.formatVersion() == 7) {
             s = new WorldState(8, s.tick(), s.seed(), s.buildings(), s.nextBuildingId(), s.states(), s.research(),
+                    s.avatars(), s.explored());
+        }
+        if (s.formatVersion() == 8) {
+            // v8 não tinha metas: começa da primeira, que pode ser cumprida já com o estoque do Núcleo
+            s = new WorldState(9, s.tick(), s.seed(), s.buildings(), s.nextBuildingId(), s.states(), s.research(),
                     s.avatars(), s.explored());
         }
         return s;

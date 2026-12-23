@@ -2,6 +2,7 @@ package dev.gautomation.core.validation;
 
 import dev.gautomation.core.data.DataLoader;
 import dev.gautomation.core.model.GameData;
+import dev.gautomation.core.model.Goal;
 import dev.gautomation.core.model.Machine;
 import dev.gautomation.core.model.Material;
 import dev.gautomation.core.model.MatterState;
@@ -48,6 +49,23 @@ class ValidatorTest {
                 tech("inicio", 1, List.of("nao_existe"), Map.of(), List.of(), List.of("coletar")),
                 tech("fundir", 1, List.of("inicio"), Map.of(), List.of("fornalha"), List.of("placa")))));
         assertTrue(has(r, "referencia-inexistente"));
+    }
+
+    @Test
+    void checksGoals() {
+        GameData ok = world(List.of(
+                tech("inicio", 1, List.of(), Map.of(), List.of(), List.of("coletar")),
+                tech("fundir", 1, List.of("inicio"), Map.of("minerio", 5), List.of("fornalha"), List.of("placa"))));
+        assertTrue(has(validator.validate(withGoal(ok, Map.of("nada", 1))), "referencia-inexistente"));
+        assertTrue(has(validator.validate(withGoal(ok, Map.of("minerio", 0))), "quantidade-invalida"));
+        assertTrue(has(validator.validate(withGoal(ok, Map.of())), "meta-vazia"));
+        assertTrue(has(validator.validate(withGoal(ok, Map.of("placa", 1))), "meta-acima-do-tier"));
+        assertEquals(List.of(), validator.validate(withGoal(ok, Map.of("minerio", 1))).issues());
+    }
+
+    private static GameData withGoal(GameData d, Map<String, Integer> deliver) {
+        return new GameData(d.packs(), d.materials(), d.resources(), d.machines(), d.recipes(), d.techs(),
+                Map.of("meta", new Goal("meta", "Meta", 1, deliver, List.of(), null)));
     }
 
     @Test

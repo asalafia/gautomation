@@ -52,6 +52,9 @@ const game = {
   techOfRecipe: {},      // receita → pesquisa que a libera
   // pesquisa do mundo, como veio na última mensagem "research"
   research: { completed: new Set(), current: null, progress: {}, stock: {}, unlockAll: false },
+  goalList: [],          // metas de entrega (dos dados), em ordem de tier
+  // metas do mundo, como veio na última mensagem "goals"
+  goals: { level: 1, completed: [], current: null, delivered: {} },
   // o próprio personagem, como veio na última mensagem "me": {x, y, backpack, carried, capacity, collecting, progress, nearCore}
   me: null,
   avatars: [],           // personagens online na região vista: {name, x, y, collecting}
@@ -776,6 +779,46 @@ function unlocksText(t) {
   return parts.join(", ") || "—";
 }
 
+const goalOf = id => game.goalList.find(g => g.id === id);
+
+/** Fração entregue da meta em andamento (0..1). */
+function goalFraction(g) {
+  let need = 0, have = 0;
+  for (const [k, v] of Object.entries(g.deliver)) { need += v; have += Math.min(v, game.goals.delivered[k] || 0); }
+  return need ? have / need : 1;
+}
+
+const effectsText = effects => effects.map(e => `+${Math.round(e.value * 100)}% ${EFFECT_LABEL[e.type] || e.type}`).join(", ");
+
+function applyGoals(msg) {
+  game.goals = { level: msg.level, completed: msg.completed, current: msg.current || null, delivered: msg.delivered || {} };
+  renderResearch();
+}
+
+/** Cartão da meta em andamento, no topo do painel de pesquisa. */
+function goalHtml() {
+  const g = goalOf(game.goals.current);
+  let html = `<div class="sec">Nível ${game.goals.level} · meta de entrega</div>`;
+  if (g) {
+    let ready = false;
+    html += `<div class="tech goal"><div class="tech-head"><b>${escapeHtml(g.name)}</b>%BUTTON%</div>`;
+    for (const [k, v] of Object.entries(g.deliver)) {
+      const have = Math.min(v, game.goals.delivered[k] || 0), stock = game.research.stock[k] || 0;
+      if (have < v && stock > 0) ready = true;
+      html += `<div class="cost"><span class="chip"><i style="background:${itemColor(k)}"></i>${escapeHtml(itemName(k))}</span>` +
+          `<span class="muted">${have} / ${v}${have < v ? ` · ${stock} no Núcleo` : ""}</span></div>` +
+          `<div class="bar"><div style="width:${have / v * 100}%"></div></div>`;
+    }
+    html = html.replace("%BUTTON%", `<button data-goal ${ready ? "" : "disabled"} title="Usa o estoque do Núcleo">Entregar</button>`);
+    if (g.effects.length) html += `<div class="row muted">Recompensa: ${effectsText(g.effects)}</div>`;
+    if (g.description) html += `<div class="row muted desc">${escapeHtml(g.description)}</div>`;
+    html += `</div>`;
+  } else html += `<div class="row">Todas as metas foram cumpridas.</div>`;
+  const done = game.goals.completed.map(goalOf).filter(Boolean);
+  if (done.length) html += `<div class="row muted">Cumpridas: ${done.map(x => escapeHtml(x.name)).join(" · ")}</div>`;
+  return html;
+}
+
 function applyResearch(msg) {
   const r = game.research;
   r.completed = new Set(msg.completed);
@@ -802,11 +845,15 @@ function renderResearch() {
   document.getElementById("researchStatus").textContent = cur
       ? `${cur.name} · ${Math.round(techFraction(cur) * 100)}%`
       : r.unlockAll ? "sandbox: tudo liberado" : "nenhuma em andamento";
+  const goal = goalOf(game.goals.current);
+  document.getElementById("worldLevel").textContent = game.goals.level;
+  document.getElementById("goalStatus").textContent = goal
+      ? `${goal.name} · ${Math.floor(goalFraction(goal) * 100)}%` : "todas cumpridas";
   const panel = document.getElementById("research");
   if (panel.classList.contains("hidden")) return;
   const body = document.getElementById("researchBody");
   const scroll = body.scrollTop;
-  let html = `<div class="sec">Núcleo Central</div><div class="row">${amounts(r.stock, "vazio")}</div>`;
+  let html = goalHtml() + `<div class="sec">Núcleo Central</div><div class="row">${amounts(r.stock, "vazio")}</div>`;
   html += `<div class="row muted">Clique numa jazida para coletar à mão. Esteiras, máquinas e tubos encostados no Núcleo entregam nele.</div>`;
   if (cur) {
     const p = r.progress[cur.id] || {};
@@ -840,6 +887,7 @@ function renderResearch() {
 }
 
 document.getElementById("researchBody").addEventListener("click", e => {
+  if (e.target.closest("button[data-goal]")) { sendCommand({ type: "deliverGoal" }); return; }
   const b = e.target.closest("button[data-tech]");
   if (b) sendCommand({ type: "research", tech: b.dataset.tech || null });
 });
@@ -1288,6 +1336,7 @@ function applyExplored(chunks) {
 const DONE_TEXT = {
   deposit: n => n ? `${n} ${n === 1 ? "item entregue" : "itens entregues"} ao Núcleo` : "A mochila está vazia",
   withdraw: n => `+${n} na mochila`,
+  deliverGoal: n => `${n} ${n === 1 ? "item entregue" : "itens entregues"} à meta`,
   take: n => n ? `${n} ${n === 1 ? "item" : "itens"} na mochila` : "Nada para pegar",
   refuel: n => `${n} de combustível colocado${n === 1 ? "" : "s"}`,
 };
@@ -1534,6 +1583,8 @@ function initBuildTools(data) {
   for (const m of Object.values(data.materials)) game.materials[m.id] = m;
   for (const r of Object.values(data.recipes)) game.recipes[r.id] = r;
   for (const m of Object.values(data.materials)) if (m.color) game.itemColor[m.id] = m.color;
+  game.goalList = Object.values(data.goals || {}).sort((a, b) => a.tier - b.tier);
+  renderResearch();   // as metas podem ter chegado pelo WebSocket antes dos dados
   for (const t of Object.values(data.techs)) {
     game.techs[t.id] = t;
     for (const m of t.unlocks.machines) game.techOfMachine[m] ??= t.id;
@@ -1680,6 +1731,12 @@ function connect() {
         ({ name, x, y, collecting: cx === null || cx === undefined ? null : [cx, cy] })); return; }
     if (msg.type === "inspect") { renderInspect(msg); return; }
     if (msg.type === "research") { applyResearch(msg); return; }
+    if (msg.type === "goals") { applyGoals(msg); return; }
+    if (msg.type === "goalReached") {
+      const g = goalOf(msg.goal);
+      if (g) toast(`Nível ${msg.level}! Meta cumprida: ${g.name}${g.effects.length ? ` (${effectsText(g.effects)})` : ""}`, "info");
+      return;
+    }
     if (msg.type === "researched") {
       const t = game.techs[msg.tech];
       if (t && t.cost && Object.keys(t.cost).length) toast(`Pesquisa concluída: ${t.name}`, "info");
@@ -1687,6 +1744,7 @@ function connect() {
     }
     if (msg.type === "me") { applyMe(msg); return; }
     if (msg.type === "explored") { applyExplored(msg.chunks); return; }
+    if (msg.type === "done" && msg.completed) return;   // a meta cumprida já foi avisada por goalReached
     if (msg.type === "done") { toast(doneText(msg), "info"); setTimeout(requestInspect, 100); return; }
     if (msg.type === "players") {
       document.getElementById("online").textContent = msg.names.length;

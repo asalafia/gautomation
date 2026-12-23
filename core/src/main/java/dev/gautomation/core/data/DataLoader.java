@@ -1,6 +1,7 @@
 package dev.gautomation.core.data;
 
 import dev.gautomation.core.model.GameData;
+import dev.gautomation.core.model.Goal;
 import dev.gautomation.core.model.Machine;
 import dev.gautomation.core.model.Material;
 import dev.gautomation.core.model.PackManifest;
@@ -30,7 +31,7 @@ import java.util.stream.Stream;
  * Carrega os packs de dados de um diretório. Cada subdiretório com um {@code pack.json} é um pack;
  * os arquivos de dados são opcionais em cada pack:
  * <pre>
- *   materials.json, resources.json, machines.json, recipes.json, tech_tree.json
+ *   materials.json, resources.json, machines.json, recipes.json, tech_tree.json, goals.json
  * </pre>
  * Os packs são carregados em ordem de dependência ({@code dependsOn}). Um id repetido entre packs é erro.
  */
@@ -74,6 +75,7 @@ public final class DataLoader {
         Merger<Machine> machines = new Merger<>("máquina", Machine::id);
         Merger<Recipe> recipes = new Merger<>("receita", Recipe::id);
         Merger<Tech> techs = new Merger<>("tecnologia", Tech::id);
+        Merger<Goal> goals = new Merger<>("meta", Goal::id);
 
         for (PackManifest pack : order) {
             Path dir = dirs.get(pack.id());
@@ -82,8 +84,10 @@ public final class DataLoader {
             machines.addAll(pack.id(), readOptional(dir.resolve("machines.json"), new TypeReference<>() {}));
             recipes.addAll(pack.id(), readOptional(dir.resolve("recipes.json"), new TypeReference<>() {}));
             techs.addAll(pack.id(), readOptional(dir.resolve("tech_tree.json"), new TypeReference<>() {}));
+            goals.addAll(pack.id(), readOptional(dir.resolve("goals.json"), new TypeReference<>() {}));
         }
-        return new GameData(order, materials.items, resources.items, machines.items, recipes.items, techs.items);
+        return new GameData(order, materials.items, resources.items, machines.items, recipes.items, techs.items,
+                goals.items);
     }
 
     /** Ordem topológica por dependsOn; empates resolvidos por id para a carga ser determinística. */

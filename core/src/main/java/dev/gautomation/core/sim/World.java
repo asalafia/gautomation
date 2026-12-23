@@ -7,6 +7,7 @@ import dev.gautomation.core.build.Rejection;
 import dev.gautomation.core.build.WorldEvent;
 import dev.gautomation.core.factory.Factory;
 import dev.gautomation.core.factory.FactoryView;
+import dev.gautomation.core.goal.Goals;
 import dev.gautomation.core.model.GameData;
 import dev.gautomation.core.model.Machine;
 import dev.gautomation.core.model.Recipe;
@@ -47,6 +48,7 @@ public final class World {
     private Buildings buildings;
     private Factory factory;
     private Research research;
+    private Goals goals;
     private final Avatars avatars = new Avatars(this);
     private final Exploration exploration = new Exploration();
     private volatile boolean fog = true;
@@ -240,6 +242,17 @@ public final class World {
         return research.start(tech);
     }
 
+    public Goals goals() {
+        return goals;
+    }
+
+    /** Entrega à meta em andamento o que ela pede e o Núcleo tem. */
+    public Goals.Delivery deliverGoal() {
+        Goals.Delivery d = goals.deliver();
+        if (d.completed() != null) emit(new WorldEvent.GoalReached(++eventSeq, d.completed(), goals.level()));
+        return d;
+    }
+
     /**
      * Coleta à mão no tile: se houver jazida com receita de coleta manual liberada, os produtos vão para
      * o Núcleo. Devolve o que foi coletado, ou null se não há o que coletar.
@@ -358,7 +371,7 @@ public final class World {
     /** Cópia do estado atual. Chame na thread do tick (ou com o loop parado) para ter um estado consistente. */
     public WorldState snapshot() {
         return new WorldState(WorldState.CURRENT_FORMAT, tick, map.seed(), List.copyOf(buildings.all()), buildings.nextId(),
-                factory.save(), research.save(), avatars.save(), exploration.save());
+                factory.save(), research.save(), avatars.save(), exploration.save(), goals.save());
     }
 
     /** Substitui o estado atual, convertendo formatos antigos. Mesma regra de thread de {@link #snapshot()}. */
@@ -369,6 +382,7 @@ public final class World {
                 msg -> LOG.log(System.Logger.Level.WARNING, msg));
         research = new Research(data, s.research());
         research.setUnlockAll(unlockAll);
+        goals = new Goals(data, s.goals(), research);
         factory = new Factory(data, buildings, map, research);
         factory.load(s.states());
         avatars.load(s.avatars());

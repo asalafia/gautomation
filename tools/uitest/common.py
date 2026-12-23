@@ -1,9 +1,10 @@
 """Servidor de teste, banco H2 temporário e acesso ao save, para os testes de tela."""
-import glob, os, shutil, subprocess, tempfile, time, urllib.request, zipfile
+import glob, os, shutil, subprocess, sys, tempfile, time, urllib.request, zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")).replace("\\", "/")
-OUT = ROOT + "/tools/uitest/out"            # capturas e logs (apagado a cada execução)
-WORK = tempfile.gettempdir().replace("\\", "/") + "/gautomation-uitest"   # banco temporário
+NAME = os.path.splitext(os.path.basename(sys.argv[0]))[0] or "avulso"   # cada teste tem as suas pastas
+OUT = ROOT + "/tools/uitest/out/" + NAME    # capturas e logs (apagado a cada execução)
+WORK = tempfile.gettempdir().replace("\\", "/") + "/gautomation-uitest/" + NAME   # banco temporário
 JAVA_HOME = os.environ.get("JAVA_HOME", "D:/tools/java/jdk-21.0.9+10")
 JAVA = JAVA_HOME + "/bin/java"
 JAR = (glob.glob(ROOT + "/server/target/gautomation-server-*.jar") or [None])[0]

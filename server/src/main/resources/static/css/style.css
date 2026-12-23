@@ -57,6 +57,8 @@ canvas.building { cursor: crosshair; }
 #research .chip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #14171c; }
 #research .tech { border: 1px solid #333a45; border-radius: 6px; padding: 6px 8px; margin: 6px 0; background: #1d2129; }
 #research .tech.current { border-color: #4ac98a; }
+#research .tech.goal { border-color: #e0b43a; }
+#research .tech.goal .bar div { background: #e0b43a; }
 #research .tech-head { display: flex; align-items: baseline; gap: 6px; }
 #research .tech-head button { margin-left: auto; }
 #research .cost { display: flex; justify-content: space-between; margin-top: 4px; }

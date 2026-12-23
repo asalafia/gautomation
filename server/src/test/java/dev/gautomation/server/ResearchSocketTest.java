@@ -148,5 +148,18 @@ class ResearchSocketTest {
         world.call(w -> w.avatars().teleport(pid, 40 * Chunk.SIZE + 0.5, 40 * Chunk.SIZE + 0.5)).get(5, TimeUnit.SECONDS);
         JsonNode explored = next("explored", m -> true);
         assertEquals(2 * 25, explored.path("chunks").size());
+
+        // metas: a entrega usa o estoque do Núcleo; cumprir avisa a todos
+        world.call(w -> {
+            w.goals().current().deliver().forEach((k, v) -> w.research().store(k, v));
+            return null;
+        }).get(5, TimeUnit.SECONDS);
+        send("{\"type\":\"deliverGoal\",\"reqId\":10}");
+        JsonNode reached = next("goalReached", m -> true);
+        assertEquals("base_operacoes", reached.path("goal").asString());
+        assertEquals(2, reached.path("level").asInt());
+        assertEquals("metalurgia", next("goals", m -> m.path("level").asInt() == 2).path("current").asString());
+        send("{\"type\":\"deliverGoal\",\"reqId\":11}");
+        assertEquals("NOTHING_TO_DELIVER", next("rejected", m -> m.path("reqId").asLong() == 11).path("reason").asString());
     }
 }

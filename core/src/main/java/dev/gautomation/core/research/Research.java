@@ -61,6 +61,8 @@ public final class Research {
     private final Set<String> unlockedMachines = new HashSet<>();
     private final Set<String> unlockedRecipes = new HashSet<>();
     private final Map<String, Double> bonuses = new HashMap<>();
+    /** Bônus das metas cumpridas, somados aos das pesquisas. */
+    private List<Effect> goalEffects = List.of();
 
     public Research(GameData data, ResearchState state) {
         this.data = data;
@@ -128,6 +130,12 @@ public final class Research {
         unlockAll = on;
     }
 
+    /** Efeitos das metas cumpridas ({@code Goals}); substitui os anteriores. */
+    public void setGoalEffects(List<Effect> effects) {
+        goalEffects = List.copyOf(effects);
+        recompute();
+    }
+
     public boolean isAvailable(Tech t) {
         return !completed.contains(t.id()) && completed.containsAll(t.requires());
     }
@@ -142,7 +150,7 @@ public final class Research {
         return unlockAll || !gatedRecipes.contains(id) || unlockedRecipes.contains(id);
     }
 
-    /** Soma dos efeitos concluídos de um tipo (0.25 = +25%). */
+    /** Soma dos efeitos de pesquisas e metas de um tipo (0.25 = +25%). */
     public double bonus(String type) {
         return bonuses.getOrDefault(type, 0.0);
     }
@@ -280,5 +288,6 @@ public final class Research {
             unlockedRecipes.addAll(t.unlocks().recipes());
             for (Effect e : t.unlocks().effects()) bonuses.merge(e.type(), e.value(), Double::sum);
         }
+        for (Effect e : goalEffects) bonuses.merge(e.type(), e.value(), Double::sum);
     }
 }

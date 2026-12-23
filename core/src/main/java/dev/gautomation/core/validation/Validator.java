@@ -1,6 +1,7 @@
 package dev.gautomation.core.validation;
 
 import dev.gautomation.core.model.GameData;
+import dev.gautomation.core.model.Goal;
 import dev.gautomation.core.model.Machine;
 import dev.gautomation.core.model.Material;
 import dev.gautomation.core.model.Recipe;
@@ -35,6 +36,7 @@ import java.util.Set;
  *   <li>custo de construção que só é produzível com tecnologias fora das que liberam a máquina;</li>
  *   <li>receita liberada antes de qualquer máquina que a execute;</li>
  *   <li>material, máquina, receita ou recurso sem uso;</li>
+ *   <li>meta que pede material de tier maior que o dela;</li>
  *   <li>tier de tecnologia menor que o de seus pré-requisitos.</li>
  * </ul>
  */
@@ -137,6 +139,13 @@ public final class Validator {
                 t.unlocks().machines().forEach(x -> ref("tecnologia", t.id(), "máquina", x, d.machines()));
                 t.unlocks().recipes().forEach(x -> ref("tecnologia", t.id(), "receita", x, d.recipes()));
                 positive("tecnologia", t.id(), t.cost());
+            }
+            for (Goal g : d.goals().values()) {
+                if (g.deliver().isEmpty()) {
+                    issues.add(Issue.error("meta-vazia", "Meta '" + g.id() + "' não pede nenhum material"));
+                }
+                g.deliver().keySet().forEach(x -> ref("meta", g.id(), "material", x, d.materials()));
+                positive("meta", g.id(), g.deliver());
             }
         }
 
@@ -394,6 +403,7 @@ public final class Validator {
                 if (r.resource() != null) usedResources.add(r.resource());
             });
             d.techs().values().forEach(t -> consumed.addAll(t.cost().keySet()));
+            d.goals().values().forEach(g -> consumed.addAll(g.deliver().keySet()));
             d.machines().values().forEach(m -> {
                 consumed.addAll(m.fuel().keySet());
                 consumed.addAll(m.cost().keySet());
@@ -428,6 +438,13 @@ public final class Validator {
         }
 
         void checkTiers() {
+            for (Goal g : d.goals().values()) {
+                List<String> above = g.deliver().keySet().stream().filter(m -> d.materials().get(m).tier() > g.tier()).toList();
+                if (!above.isEmpty()) {
+                    issues.add(Issue.warning("meta-acima-do-tier", "Meta '" + g.id() + "' (tier " + g.tier() + ") pede " + above
+                            + ", de tier maior"));
+                }
+            }
             for (Tech t : d.techs().values()) {
                 for (String r : t.requires()) {
                     Tech req = d.techs().get(r);
