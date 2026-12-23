@@ -439,4 +439,26 @@ class AvatarTest {
         old.setUnlockAll(true);
         assertTrue(old.remove(BIA, b.x(), b.y()).isOk());
     }
+
+    @Test
+    void transferMovesAllBuildingsOfAPlayer() {
+        World w = fresh();
+        Building b = anasFurnace(w);
+        List<WorldEvent> events = new ArrayList<>();
+        w.setListener(events::add);
+        assertEquals(-1, w.transferBuildings(ANA, 99L), "quem recebe precisa estar no mundo");
+        assertEquals(-1, w.transferBuildings(ANA, ANA));
+        assertEquals(0, w.transferBuildings(BIA, ANA));
+        assertTrue(events.isEmpty());
+
+        assertEquals(1, w.transferBuildings(ANA, BIA));
+        assertEquals(BIA, w.buildings().get(b.id()).owner());
+        assertEquals(b.paid(), w.buildings().get(b.id()).paid());
+        assertEquals(1, events.size());
+        assertEquals(Rejection.NOT_OWNER, w.remove(ANA, b.x(), b.y()).rejection());
+
+        assertEquals(1, w.transferBuildings(BIA, null));
+        assertNull(w.buildings().get(b.id()).owner());
+        assertTrue(w.remove(ANA, b.x(), b.y()).isOk());
+    }
 }

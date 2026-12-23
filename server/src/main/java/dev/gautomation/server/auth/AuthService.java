@@ -16,6 +16,7 @@ import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -42,6 +43,14 @@ public class AuthService {
 
     /** Avisado ao sair, para o WebSocket derrubar as conexões daquela sessão. */
     public record LoggedOut(String tokenHash) {
+    }
+
+    /** Um administrador encerrou todas as sessões do jogador; {@code reason} é "kicked" ou "blocked". */
+    public record Expelled(long playerId, String reason) {
+    }
+
+    /** O jogador virou administrador ou deixou de ser. */
+    public record RoleChanged(long playerId, boolean admin) {
     }
 
     /** Login bem-sucedido: o jogador e o token para o cookie. */
@@ -122,6 +131,9 @@ public class AuthService {
             throw wrongCredentials();
         }
         failures.remove(key);
+        if (acc.get().blocked()) {   // só depois da senha certa: não revela a estranhos quem está bloqueado
+            throw new AuthException(HttpStatus.FORBIDDEN, "BLOCKED", "Um administrador bloqueou esta conta");
+        }
         Player p = acc.get().player();
         repo.touchLogin(p.id());
         repo.deleteExpiredSessions();
@@ -139,6 +151,67 @@ public class AuthService {
     public Optional<Player> resolve(String token) {
         if (token == null || token.isEmpty() || token.length() > 100) return Optional.empty();
         return repo.findBySession(hashToken(token));
+    }
+
+    /** O mesmo que {@link #resolve}, para quem já tem o hash do token (conexões abertas). */
+    public Optional<Player> resolveHash(String tokenHash) {
+        return repo.findBySession(tokenHash);
+    }
+
+    // ---------- administração ----------
+    // synchronized: as conferências (sobra um administrador?) e a mudança valem juntas
+
+    public List<AccountInfo> accounts() {
+        return repo.list();
+    }
+
+    /** Promove ou rebaixa. O último administrador não pode ser rebaixado, nem uma conta bloqueada promovida. */
+    public synchronized void setAdmin(Player actor, long id, boolean on) {
+        AccountInfo a = account(id);
+        if (a.admin() == on) return;
+        if (on && a.blocked()) throw conflict("IS_BLOCKED", "Desbloqueie a conta antes de torná-la administradora");
+        if (!on && repo.countAdmins() <= 1) throw conflict("LAST_ADMIN", "O servidor precisa de pelo menos um administrador");
+        repo.setAdmin(id, on);
+        log.info("{} {} {}", actor.name(), on ? "tornou administrador(a):" : "tirou da administração:", a.name());
+        events.publishEvent(new RoleChanged(id, on));
+    }
+
+    /** Bloqueia (e desconecta) ou desbloqueia. Administradores precisam ser rebaixados antes. */
+    public synchronized void setBlocked(Player actor, long id, boolean on) {
+        AccountInfo a = account(id);
+        if (on) notSelf(actor, id);
+        if (on && a.admin()) throw conflict("IS_ADMIN", "Tire a conta da administração antes de bloqueá-la");
+        if (a.blocked() == on) return;
+        repo.setBlocked(id, on);
+        log.info("{} {} {}", actor.name(), on ? "bloqueou" : "desbloqueou", a.name());
+        if (on) expel(id, "blocked");
+    }
+
+    /** Encerra todas as sessões do jogador; ele pode entrar de novo com a senha. */
+    public synchronized void kick(Player actor, long id) {
+        AccountInfo a = account(id);
+        notSelf(actor, id);
+        log.info("{} expulsou {}", actor.name(), a.name());
+        expel(id, "kicked");
+    }
+
+    private void expel(long id, String reason) {
+        repo.deleteSessionsOf(id);
+        events.publishEvent(new Expelled(id, reason));
+    }
+
+    /** A conta, ou 404. */
+    public AccountInfo account(long id) {
+        return repo.find(id).orElseThrow(() ->
+                new AuthException(HttpStatus.NOT_FOUND, "UNKNOWN_PLAYER", "Essa conta não existe"));
+    }
+
+    private static void notSelf(Player actor, long id) {
+        if (actor.id() == id) throw conflict("SELF", "Você não pode fazer isso com a própria conta");
+    }
+
+    private static AuthException conflict(String code, String message) {
+        return new AuthException(HttpStatus.CONFLICT, code, message);
     }
 
     public Optional<Player> fromRequest(HttpServletRequest request) {

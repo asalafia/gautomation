@@ -7,6 +7,7 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -16,7 +17,7 @@ public class PlayerRepository {
             new Player(rs.getLong("id"), rs.getString("name"), rs.getBoolean("admin"));
 
     /** Conta com o hash da senha, só para a verificação do login. */
-    record Account(Player player, String passwordHash) {
+    record Account(Player player, String passwordHash, boolean blocked) {
     }
 
     private final JdbcClient jdbc;
@@ -46,9 +47,9 @@ public class PlayerRepository {
     }
 
     Optional<Account> findAccount(String nameKey) {
-        return jdbc.sql("SELECT id, name, admin, password_hash FROM player WHERE name_key = :k")
+        return jdbc.sql("SELECT id, name, admin, password_hash, blocked FROM player WHERE name_key = :k")
                 .param("k", nameKey)
-                .query((rs, n) -> new Account(PLAYER.mapRow(rs, n), rs.getString("password_hash")))
+                .query((rs, n) -> new Account(PLAYER.mapRow(rs, n), rs.getString("password_hash"), rs.getBoolean("blocked")))
                 .optional();
     }
 
@@ -69,9 +70,39 @@ public class PlayerRepository {
     Optional<Player> findBySession(String tokenHash) {
         return jdbc.sql("""
                         SELECT p.id, p.name, p.admin FROM player_session s JOIN player p ON p.id = s.player_id
-                        WHERE s.token_hash = :t AND s.expires_at > :now""")
+                        WHERE s.token_hash = :t AND s.expires_at > :now AND NOT p.blocked""")
                 .param("t", tokenHash).param("now", OffsetDateTime.now())
                 .query(PLAYER).optional();
+    }
+
+    private static final RowMapper<AccountInfo> INFO = (rs, n) -> new AccountInfo(rs.getLong("id"), rs.getString("name"),
+            rs.getBoolean("admin"), rs.getBoolean("blocked"), rs.getObject("created_at", OffsetDateTime.class),
+            rs.getObject("last_login_at", OffsetDateTime.class));
+
+    List<AccountInfo> list() {
+        return jdbc.sql("SELECT id, name, admin, blocked, created_at, last_login_at FROM player ORDER BY name_key")
+                .query(INFO).list();
+    }
+
+    Optional<AccountInfo> find(long id) {
+        return jdbc.sql("SELECT id, name, admin, blocked, created_at, last_login_at FROM player WHERE id = :id")
+                .param("id", id).query(INFO).optional();
+    }
+
+    long countAdmins() {
+        return jdbc.sql("SELECT COUNT(*) FROM player WHERE admin AND NOT blocked").query(Long.class).single();
+    }
+
+    void setAdmin(long id, boolean on) {
+        jdbc.sql("UPDATE player SET admin = :on WHERE id = :id").param("on", on).param("id", id).update();
+    }
+
+    void setBlocked(long id, boolean on) {
+        jdbc.sql("UPDATE player SET blocked = :on WHERE id = :id").param("on", on).param("id", id).update();
+    }
+
+    void deleteSessionsOf(long playerId) {
+        jdbc.sql("DELETE FROM player_session WHERE player_id = :id").param("id", playerId).update();
     }
 
     void deleteSession(String tokenHash) {

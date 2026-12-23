@@ -59,6 +59,7 @@ const game = {
   powerLines: { nodes: [], lines: [] },
   // jogadores do mundo e permissões, da mensagem "people": me = id do jogador, list [{id, name, trusted, allowsMe}]
   people: { me: null, open: false, list: [] },
+  transfers: [],         // trocas de dono vistas: {seq, from, to}; corrigem respostas HTTP mais velhas que elas
   // o próprio personagem, como veio na última mensagem "me": {x, y, backpack, carried, capacity, collecting, progress, nearCore}
   me: null,
   avatars: [],           // personagens online na região vista: {name, x, y, collecting}
@@ -464,6 +465,93 @@ function renderPeople() {
       (list.length ? "" : `<div class="muted">Ninguém mais entrou neste mundo ainda.</div>`);
 }
 
+// ---------- administração ----------
+async function refreshAdmin() {
+  const box = document.getElementById("admin");
+  if (box.classList.contains("hidden") || !game.player || !game.player.admin) return;
+  if (box.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;   // escolhendo: não refaz
+  let rows;
+  try {
+    const r = await fetch("/api/admin/players");
+    if (!r.ok) return;
+    rows = await r.json();
+  } catch { return; }
+  box.innerHTML = rows.map(p => {
+    const self = p.id === game.people.me;
+    const tags = [p.online ? "online" : "offline", p.admin && "admin", p.blocked && "bloqueada", self && "você"].filter(Boolean);
+    const button = (action, text) => `<button data-admin="${action}" data-id="${p.id}" data-name="${escapeHtml(p.name)}">${text}</button>`;
+    let html = `<div class="person"><b>${escapeHtml(p.name)}</b> <span class="muted">${tags.join(" · ")} · ` +
+        `${p.buildings} ${p.buildings === 1 ? "construção" : "construções"}</span><div>`;
+    if (p.admin) html += button("demote", "Tirar da administração");
+    else if (!p.blocked) html += button("promote", "Tornar administrador");
+    if (!self && p.online) html += button("kick", "Expulsar");
+    if (!self && !p.admin) html += p.blocked ? button("unblock", "Desbloquear") : button("block", "Bloquear");
+    if (p.buildings) {
+      html += `<select data-transfer="${p.id}" data-name="${escapeHtml(p.name)}"><option value="">Passar construções para…</option>` +
+          `<option value="all">Todos os jogadores</option>` +
+          rows.filter(o => o.id !== p.id && o.inWorld).map(o => `<option value="${o.id}">${escapeHtml(o.name)}</option>`).join("") +
+          `</select>`;
+    }
+    return html + "</div></div>";
+  }).join("");
+}
+
+async function adminPost(id, path, body, done) {
+  try {
+    const r = await fetch(`/api/admin/players/${id}/${path}`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    const data = await r.json().catch(() => ({}));
+    if (r.ok) toast(typeof done === "function" ? done(data) : done, "info");
+    else toast(data.message || `Falha (${r.status})`);
+  } catch {
+    toast("Sem conexão com o servidor");
+  }
+  refreshAdmin();
+}
+
+document.getElementById("btnAdmin").onclick = () => {
+  document.getElementById("admin").classList.toggle("hidden");
+  refreshAdmin();
+};
+document.getElementById("admin").addEventListener("click", e => {
+  const b = e.target.closest("button[data-admin]");
+  if (!b) return;
+  const { id, name } = b.dataset;
+  const self = +id === game.people.me;
+  switch (b.dataset.admin) {
+    case "promote":
+      if (confirm(`Tornar ${name} administrador? Vai poder carregar saves, bloquear contas e mexer em todas as construções.`)) {
+        adminPost(id, "admin", { on: true }, `${name} agora é administrador`);
+      }
+      break;
+    case "demote":
+      if (confirm(self ? "Sair da administração? Só outro administrador poderá colocar você de volta."
+          : `Tirar ${name} da administração?`)) adminPost(id, "admin", { on: false }, `${name} não é mais administrador`);
+      break;
+    case "kick":
+      if (confirm(`Expulsar ${name}? A conta é desconectada, mas pode entrar de novo.`)) adminPost(id, "kick", null, `${name} foi desconectado`);
+      break;
+    case "block":
+      if (confirm(`Bloquear ${name}? A conta é desconectada e não entra mais até ser desbloqueada.`)) {
+        adminPost(id, "blocked", { on: true }, `${name} foi bloqueado`);
+      }
+      break;
+    case "unblock":
+      adminPost(id, "blocked", { on: false }, `${name} foi desbloqueado`);
+      break;
+  }
+});
+document.getElementById("admin").addEventListener("change", e => {
+  const sel = e.target.closest("select[data-transfer]");
+  if (!sel || !sel.value) return;
+  const { transfer, name } = sel.dataset, to = sel.value, target = sel.selectedOptions[0].textContent;
+  sel.value = "";
+  sel.blur();
+  if (!confirm(`Passar todas as construções de ${name} para ${target}? Não dá para separá-las de novo depois.`)) return;
+  adminPost(transfer, "transfer", { to: to === "all" ? null : +to },
+      d => `${d.count} ${d.count === 1 ? "construção passou" : "construções passaram"} para ${target}`);
+});
+
 document.getElementById("btnPeople").onclick = () => document.getElementById("people").classList.toggle("hidden");
 document.getElementById("people").addEventListener("change", e => {
   const id = e.target.dataset.person;
@@ -722,6 +810,7 @@ async function loadMissingBuildings() {
     const fresh = id => (game.seqById.get(id) ?? -1) <= body.seq;   // nada mais novo visto por evento
     const got = new Set();
     for (const b of body.buildings) {
+      for (const t of game.transfers) if (t.seq > body.seq && b.owner === t.from) b.owner = t.to;
       got.add(b.id);
       if (fresh(b.id)) addBuilding(b);
     }
@@ -1865,11 +1954,18 @@ async function fetchMe() {
 }
 
 /** Confere o login: conecta se houver, mostra a tela de login se não, tenta de novo se o servidor sumiu. */
+/** Por que o servidor fechou a última conexão, para explicar na tela de login. */
+let closeReason = "";
+const CLOSE_TEXT = {
+  kicked: "Um administrador desconectou você. Entre de novo para voltar",
+  blocked: "Um administrador bloqueou esta conta",
+};
+
 async function ensureSession() {
   clearTimeout(reconnectTimer);
   const me = await fetchMe();
   if (me === undefined) { reconnectTimer = setTimeout(ensureSession, 2000); return; }
-  if (me === null) { setPlayer(null); showLogin(); return; }
+  if (me === null) { setPlayer(null); showLogin(CLOSE_TEXT[closeReason]); return; }
   setPlayer(me);
   connect();
 }
@@ -1880,6 +1976,8 @@ function setPlayer(p) {
   document.getElementById("playerName").textContent = p ? p.name : "—";
   document.getElementById("playerRole").textContent = p && p.admin ? "(admin)" : "";
   document.getElementById("btnLogout").hidden = !p;
+  document.getElementById("adminLine").hidden = !(p && p.admin);
+  if (!p || !p.admin) document.getElementById("admin").classList.add("hidden");
   if (changed) refreshSaves();   // o botão Carregar só aparece para administradores
 }
 
@@ -1952,6 +2050,18 @@ function connect() {
     if (msg.type === "players") {
       document.getElementById("online").textContent = msg.names.length;
       document.getElementById("onlineNames").textContent = `(${msg.names.join(", ")})`;
+      refreshAdmin();
+      return;
+    }
+    if (msg.type === "ownerChanged") {
+      game.transfers.push({ seq: msg.seq, from: msg.from, to: msg.to });
+      for (const b of game.buildings.values()) if (b.owner === msg.from) b.owner = msg.to;
+      requestInspect();
+      return;
+    }
+    if (msg.type === "role") {
+      setPlayer({ ...game.player, admin: msg.admin });
+      toast(msg.admin ? "Você agora é administrador deste servidor" : "Você não é mais administrador", "info");
       return;
     }
     if (msg.type === "people") { game.people = msg; renderPeople(); return; }
@@ -1971,8 +2081,10 @@ function connect() {
     }
     if (msg.type === "error") toast(msg.message);
   };
-  ws.onclose = () => {
+  ws.onclose = e => {
     ws = null;
+    game.transfers = [];
+    closeReason = e.reason;
     game.me = null;
     game.moveSent = "0,0";
     renderBackpack();

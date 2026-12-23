@@ -209,6 +209,17 @@ public final class World {
         return m == null || unlockAll ? Map.of() : m.cost();
     }
 
+    /**
+     * Passa todas as construções de um jogador para outro, ou para todos ({@code to} null). Devolve quantas, ou -1
+     * se {@code to} não está neste mundo ou é o próprio {@code from}. É ação de administração.
+     */
+    public int transferBuildings(long from, Long to) {
+        if (to != null && (to == from || !avatars.exists(to))) return -1;
+        int n = buildings.transfer(from, to);
+        if (n > 0) emit(new WorldEvent.OwnerChanged(++eventSeq, from, to));
+        return n;
+    }
+
     /** Construções que encostam no retângulo de chunks. Thread do tick. */
     public List<Building> buildingsInChunks(int cx0, int cy0, int cx1, int cy1) {
         return buildings.inChunks(cx0, cy0, cx1, cy1);

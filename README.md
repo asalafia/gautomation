@@ -264,8 +264,8 @@ Cada jogador tem um personagem (`core/.../player/`), que nasce ao lado do Núcle
 
 Para jogar é preciso entrar com uma conta: a página abre com a tela de login, onde também dá para criar conta.
 
-- A **primeira conta criada** no servidor vira administradora (a única que pode carregar saves). Para outras, mude a coluna
-  `admin` da tabela `player` pelo console do H2.
+- A **primeira conta criada** no servidor vira administradora (veja Administração), e pode
+  promover outras.
 - Nome: de 3 a 20 letras, números, `_` ou `-`, sem diferença entre maiúsculas e minúsculas. Senha: pelo menos 6 caracteres,
   guardada com PBKDF2-SHA256. Cinco senhas erradas seguidas bloqueiam o login daquela conta por um minuto.
 - A sessão vai num cookie `HttpOnly`/`SameSite=Strict` e dura 30 dias (`gautomation.auth.session-days`); fica no banco,
@@ -285,6 +285,19 @@ Para jogar é preciso entrar com uma conta: a página abre com a tela de login, 
 - WebSocket: `{type:"trust", reqId, player, on}` (sem `player`, vale para todos); o servidor manda `people` ao conectar e
   quando algo muda.
 
+### Administração
+
+Administradores carregam saves, mexem em qualquer construção ao alcance e têm o botão **Administração**, com todas as contas:
+
+- **Tornar administrador / Tirar da administração:** vale na hora. Sempre sobra pelo menos um administrador.
+- **Expulsar:** encerra todas as sessões da conta, que pode entrar de novo com a senha.
+- **Bloquear / Desbloquear:** a conta é desconectada e não entra mais. Administradores precisam ser rebaixados antes. Quem foi
+  bloqueado ainda pode criar outra conta, a menos que o cadastro esteja fechado (`gautomation.auth.allow-registration=false`).
+- **Passar construções para…:** todas as construções do jogador passam para outro que já entrou neste mundo, ou para todos.
+- As ações ficam no log do servidor. Contas e bloqueios ficam no banco, não no save: carregar um save não os desfaz.
+- API (só administradores): `GET /api/admin/players`; `POST /api/admin/players/{id}/admin` e `/blocked` com `{on}`, `/kick`, e
+  `/transfer` com `{to}` (null = de todos). Recusas vêm como `{error, message}`.
+
 ## Saves (H2)
 
 O mundo é salvo em `saves/gautomation.mv.db` (H2 em arquivo; o schema é versionado pelo Flyway em
@@ -301,7 +314,7 @@ O estado vai como JSON (`WorldState`, com `formatVersion`): ao mudar o formato, 
 
 ## Testes de tela
 
-`python tools/uitest/energia.py`, `python tools/uitest/logistica.py`, `python tools/uitest/transmissao.py`, `python tools/uitest/nuclear.py`, `python tools/uitest/dono.py` e `python tools/uitest/metas.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e
+`python tools/uitest/energia.py`, `python tools/uitest/logistica.py`, `python tools/uitest/transmissao.py`, `python tools/uitest/nuclear.py`, `python tools/uitest/dono.py`, `python tools/uitest/admin.py` e `python tools/uitest/metas.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e
 banco temporários, confere a tela e tira capturas. Detalhes em `tools/uitest/README.md`.
 
 ## Adicionar conteúdo

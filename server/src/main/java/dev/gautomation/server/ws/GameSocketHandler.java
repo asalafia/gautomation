@@ -33,6 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -75,6 +76,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>permissões: {@code {type:"trust", reqId, player, on}} deixa outro jogador (id) remover e configurar as
  *       construções de quem pede, ou deixa de deixar; sem {@code player}, vale para todos. O servidor manda {@code people}
  *       ({@code me}, {@code open}, {@code list: [{id, name, trusted, allowsMe}]}) ao conectar e quando muda.</li>
+ *   <li>administração (os comandos são pela API, em {@code /api/admin/players}): {@code ownerChanged} ({@code seq, from, to})
+ *       a todos quando as construções de alguém mudam de dono, e {@code role} ({@code admin}) a quem mudou de papel.</li>
  * </ul>
  * Só abre com login ({@link AuthHandshakeInterceptor}); o {@code welcome} leva o jogador
  * ({@code {name, admin}}), e {@code players} (nomes de quem está online) vai a todos quando alguém entra ou sai.
@@ -108,11 +111,15 @@ public class GameSocketHandler extends TextWebSocketHandler {
     private PowerLines sentLines = PowerLines.NONE;
     /** Lado máximo da região de uma visão, em chunks (16x16, igual à API de chunks). */
     static final int MAX_VIEW = 16;
+    /** Junta a leitura do papel no banco e a gravação em {@link #players}. */
+    private final Object roleLock = new Object();
+    private final AuthService auth;
     private final World world;
     private final GameProperties props;
     private final JsonMapper json;
 
-    public GameSocketHandler(World world, GameProperties props, JsonMapper json) {
+    public GameSocketHandler(World world, GameProperties props, JsonMapper json, AuthService auth) {
+        this.auth = auth;
         this.world = world;
         this.props = props;
         this.json = json;
@@ -122,9 +129,20 @@ public class GameSocketHandler extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession session) {
         // o decorator serializa envios concorrentes (thread do tick + threads do servidor)
         WebSocketSession safe = new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, BUFFER_LIMIT_BYTES);
-        Player player = (Player) session.getAttributes().get(AuthHandshakeInterceptor.PLAYER);
-        players.put(session.getId(), player);
+        players.put(session.getId(), (Player) session.getAttributes().get(AuthHandshakeInterceptor.PLAYER));
         sessions.put(session.getId(), safe);
+        // já registrada, confere de novo: a conta pode ter sido expulsa ou mudado de papel durante o handshake
+        Player player;
+        synchronized (roleLock) {
+            player = auth.resolveHash((String) session.getAttributes().get(AuthHandshakeInterceptor.TOKEN_HASH)).orElse(null);
+            if (player != null) players.put(session.getId(), player);
+        }
+        if (player == null) {
+            players.remove(session.getId());   // nunca entrou no mundo: não há de onde sair ao fechar
+            sessions.remove(session.getId());
+            close(safe, "logout");
+            return;
+        }
         log.info("{} conectou ({}) ({} online)", player.name(), session.getId(), online());
         send(safe, Map.of(
                 "type", "welcome",
@@ -423,6 +441,11 @@ public class GameSocketHandler extends TextWebSocketHandler {
         switch (e) {
             case WorldEvent.Placed p -> { m.put("type", "placed"); m.put("building", p.building()); }
             case WorldEvent.Removed r -> { m.put("type", "removed"); m.put("building", r.building()); }
+            case WorldEvent.OwnerChanged o -> {
+                m.put("type", "ownerChanged");
+                m.put("from", o.from());
+                m.put("to", o.to());
+            }
             case WorldEvent.Reset r -> m.put("type", "reset");
             case WorldEvent.Researched r -> { m.put("type", "researched"); m.put("tech", r.tech()); }
             case WorldEvent.GoalReached g -> {
@@ -548,14 +571,47 @@ public class GameSocketHandler extends TextWebSocketHandler {
     @EventListener
     public void onLogout(AuthService.LoggedOut e) {
         for (WebSocketSession s : sessions.values()) {
-            if (e.tokenHash().equals(s.getAttributes().get(AuthHandshakeInterceptor.TOKEN_HASH))) {
-                try {
-                    s.close(CloseStatus.POLICY_VIOLATION.withReason("logout"));
-                } catch (IOException ex) {
-                    log.debug("Falha ao fechar {}", s.getId(), ex);
-                }
-            }
+            if (e.tokenHash().equals(s.getAttributes().get(AuthHandshakeInterceptor.TOKEN_HASH))) close(s, "logout");
         }
+    }
+
+    /** Expulso ou bloqueado: fecha todas as conexões do jogador. */
+    @EventListener
+    public void onExpelled(AuthService.Expelled e) {
+        for (var s : sessions.entrySet()) {
+            Player p = players.get(s.getKey());
+            if (p != null && p.id() == e.playerId()) close(s.getValue(), e.reason());
+        }
+    }
+
+    /** As conexões abertas passam a valer com o papel novo na hora, sem entrar de novo. */
+    @EventListener
+    public void onRoleChanged(AuthService.RoleChanged e) {
+        synchronized (roleLock) {
+            players.replaceAll((k, p) -> p.id() == e.playerId() ? new Player(p.id(), p.name(), e.admin()) : p);
+        }
+        for (var s : sessions.entrySet()) {
+            Player p = players.get(s.getKey());
+            if (p != null && p.id() == e.playerId()) send(s.getValue(), Map.of("type", "role", "admin", e.admin()));
+        }
+    }
+
+    private void close(WebSocketSession s, String reason) {
+        try {
+            s.close(CloseStatus.POLICY_VIOLATION.withReason(reason));
+        } catch (IOException ex) {
+            log.debug("Falha ao fechar {}", s.getId(), ex);
+        }
+    }
+
+    /** Ids dos jogadores com alguma conexão aberta. */
+    public Set<Long> onlineIds() {
+        Set<Long> ids = new HashSet<>();
+        for (String id : sessions.keySet()) {
+            Player p = players.get(id);
+            if (p != null) ids.add(p.id());
+        }
+        return ids;
     }
 
     /** Nomes dos jogadores online, em ordem alfabética, sem repetir quem tem várias abas. */

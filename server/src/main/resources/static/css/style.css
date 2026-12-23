@@ -72,6 +72,11 @@ canvas.building { cursor: crosshair; }
 .player-line { display: flex; align-items: center; gap: 6px; }
 .player-line button { margin-left: auto; }
 #people { margin: 4px 0 6px; padding: 6px 8px; border: 1px solid #333a45; border-radius: 6px; max-height: 30vh; overflow-y: auto; }
+#admin { margin: 4px 0 6px; padding: 6px 8px; border: 1px solid #333a45; border-radius: 6px; max-height: 40vh; overflow-y: auto; }
+#admin.hidden { display: none; }
+#admin .person { padding: 5px 0; border-top: 1px solid #333a45; }
+#admin .person:first-child { border-top: 0; }
+#admin .person button, #admin .person select { margin: 3px 4px 0 0; }
 #people.hidden { display: none; }
 #people label { display: block; margin: 3px 0; cursor: pointer; }
 #people input:disabled + span { opacity: .5; }

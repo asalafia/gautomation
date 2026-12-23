@@ -29,6 +29,10 @@ public record Building(long id, String machine, int x, int y, int rotation, java
         return new Building(id, machine, x, y, rotation, cost, owner);
     }
 
+    public Building withOwner(Long newOwner) {
+        return new Building(id, machine, x, y, rotation, paid, newOwner);
+    }
+
     /** Largura ocupada no mapa, já considerando a rotação. */
     public int width(int machineWidth, int machineHeight) {
         return rotation % 2 == 0 ? machineWidth : machineHeight;

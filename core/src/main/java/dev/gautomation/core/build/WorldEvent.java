@@ -12,6 +12,9 @@ public sealed interface WorldEvent {
 
     record Removed(long seq, Building building) implements WorldEvent {}
 
+    /** Todas as construções de {@code from} passaram para {@code to} (null = de todos). */
+    record OwnerChanged(long seq, long from, Long to) implements WorldEvent {}
+
     /** O estado inteiro foi trocado (save carregado): o cliente deve buscar tudo de novo. */
     record Reset(long seq) implements WorldEvent {}
 

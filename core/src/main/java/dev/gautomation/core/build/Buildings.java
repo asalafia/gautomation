@@ -135,6 +135,18 @@ public final class Buildings {
         return BuildResult.ok(b);
     }
 
+    /** Passa todas as construções de um jogador para outro (null = de todos). Devolve quantas. */
+    public int transfer(long from, Long to) {
+        int n = 0;
+        for (var e : byId.entrySet()) {
+            Long owner = e.getValue().owner();
+            if (owner == null || owner != from) continue;
+            e.setValue(e.getValue().withOwner(to));
+            n++;
+        }
+        return n;
+    }
+
     // ---------- consultas ----------
 
     /** A construção que cobre o tile, ou null. */
