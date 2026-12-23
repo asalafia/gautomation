@@ -119,8 +119,8 @@ public final class Validator {
                 if (m.isGenerator() && (m.power() <= 0 || m.fuel().isEmpty())) {
                     issues.add(Issue.error("gerador-invalido", "Gerador '" + m.id() + "' precisa de power > 0 e de fuel"));
                 }
-                if (m.isPole() && (m.wire() <= 0 || m.supply() < 0)) {
-                    issues.add(Issue.error("poste-invalido", "Poste '" + m.id() + "' precisa de wire > 0 e supply >= 0"));
+                if ((m.isPole() || m.isHighVoltage()) && (m.wire() <= 0 || m.supply() < 0 || m.limit() < 0)) {
+                    issues.add(Issue.error("poste-invalido", "Poste, torre ou subestação '" + m.id() + "' precisa de wire > 0, supply >= 0 e limit >= 0"));
                 }
                 if (m.isAccumulator() && (m.power() <= 0 || m.capacity() <= 0)) {
                     issues.add(Issue.error("acumulador-invalido", "Acumulador '" + m.id() + "' precisa de power > 0 e capacity > 0 (kJ)"));

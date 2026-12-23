@@ -55,6 +55,8 @@ const game = {
   goalList: [],          // metas de entrega (dos dados), em ordem de tier
   // metas do mundo, como veio na última mensagem "goals"
   goals: { level: 1, completed: [], current: null, delivered: {} },
+  // alta tensão do mundo todo, da mensagem "powerLines": nodes [[x, y, alcance]], lines [[x0, y0, x1, y1]]
+  powerLines: { nodes: [], lines: [] },
   // o próprio personagem, como veio na última mensagem "me": {x, y, backpack, carried, capacity, collecting, progress, nearCore}
   me: null,
   avatars: [],           // personagens online na região vista: {name, x, y, collecting}
@@ -357,7 +359,7 @@ function renderInspect(msg) {
     }
     if (msg.fuelTypes.some(f => !isFluid(f))) html += fuelHtml({ ...msg, fuelTypes: msg.fuelTypes.filter(f => !isFluid(f)) });
     html += powerHtml(msg);
-  } else if (msg.kind === "pole") {
+  } else if (msg.kind === "pole" || msg.kind === "tower" || msg.kind === "substation") {
     recipeBox.innerHTML = "";
     html += powerHtml(msg);
   } else if (msg.kind === "accumulator") {
@@ -428,6 +430,33 @@ function energyText(kj) {
   return kj >= 1000 ? `${(kj / 1000).toFixed(1).replace(".", ",")} MJ` : `${Math.round(kj)} kJ`;
 }
 
+const kwText = kw => Math.abs(kw) >= 10000 ? `${(kw / 1000).toFixed(1).replace(".", ",").replace(",0", "")} MW` : `${Math.round(kw)} kW`;
+
+/** Limite dos fios e ligação com a alta tensão. */
+function wiresHtml(p) {
+  let html = "";
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  if (p.highVoltage) {
+    html += `<div class="row">Linha de alta tensão: levando ${kwText(p.transfer)} <span class="muted">de até ${kwText(p.limit)}</span></div>`;
+    html += `<div class="row muted">${count(p.poles, "torre ou subestação", "torres e subestações")} · ` +
+        `${count(p.locals, "rede de postes ligada", "redes de postes ligadas")}</div>`;
+    if (!p.locals && !p.consumers) {
+      html += `<div class="row muted">Para usar esta energia, ponha um poste na área de uma subestação da linha.</div>`;
+    }
+    return html;
+  }
+  if (p.linked) {
+    html += `<div class="row">Alta tensão: ${p.transfer < -0.5 ? `enviando ${kwText(-p.transfer)}`
+        : p.transfer > 0.5 ? `recebendo ${kwText(p.transfer)}` : "ligada, sem troca agora"}</div>`;
+  }
+  if (p.limit) {
+    const over = p.demand > p.limit + 0.5;
+    html += `<div class="row muted">Fios: até ${kwText(p.limit)}${over
+        ? ". O pedido passa disso: divida a rede ou ligue as máquinas maiores direto numa subestação" : ""}</div>`;
+  }
+  return html;
+}
+
 /** Energia da construção e da rede dela. */
 function powerHtml(msg) {
   const p = msg.power;
@@ -445,7 +474,7 @@ function powerHtml(msg) {
   html += `<div class="row">Rede: ${Math.round(p.supplied)} kW usados de ${Math.round(p.capacity)} kW disponíveis` +
       (p.demand > p.capacity + 0.5 ? ` <span class="muted">(pedidos ${Math.round(p.demand)} kW)</span>` : "") + `</div>`;
   html += `<div class="bar"><div style="width:${pct}%;background:${p.demand > p.capacity + 0.5 ? "#e0457a" : "#4ad0e0"}"></div></div>`;
-  html += `<div class="row muted">${p.poles} poste${p.poles === 1 ? "" : "s"} · ${p.generators} gerador${p.generators === 1 ? "" : "es"}` +
+  html += `<div class="row muted">${p.highVoltage ? "" : `${p.poles} poste${p.poles === 1 ? "" : "s"} · `}${p.generators} gerador${p.generators === 1 ? "" : "es"}` +
       (p.accumulators ? ` · ${p.accumulators} acumulador${p.accumulators === 1 ? "" : "es"}` : "") +
       ` · ${p.consumers} máquina${p.consumers === 1 ? "" : "s"}</div>`;
   if (p.accumulators) {
@@ -454,7 +483,8 @@ function powerHtml(msg) {
     html += `<div class="row">Acumuladores: ${energyText(p.stored)} de ${energyText(p.storage)}` +
         `<span class="muted">${dir}</span></div>`;
   }
-  if (!p.generators) html += `<div class="row muted">Nenhum gerador na rede: ponha um motor a vapor na área de um poste.</div>`;
+  html += wiresHtml(p);
+  if (!p.generators && !p.linked && !p.highVoltage) html += `<div class="row muted">Nenhum gerador na rede: ponha um motor a vapor na área de um poste.</div>`;
   return html;
 }
 
@@ -1185,15 +1215,17 @@ function drawBuildings() {
   const s = scale();
   const now = performance.now();
   const tl = screenToWorld(0, 0), br = screenToWorld(innerWidth, innerHeight);
-  const visible = [], visiblePoles = [];
+  const visible = [], visiblePoles = [], stations = [];
   for (const b of game.buildings.values()) {
     if (b.x > br.x || b.y > br.y || b.x + 16 < tl.x || b.y + 16 < tl.y) continue;
     visible.push(b);
     if (isBelt(b.machine)) drawBelt(b, s, now);
     else if (isPipe(b.machine)) drawPipe(b, s);
     else if (isPole(b.machine)) visiblePoles.push(b);
+    else if (isTower(b.machine)) stations.push(b);
     else {
       drawBuilding(b, s, 1, null);
+      if (isSubstation(b.machine)) stations.push(b);
       if ((game.machines[b.machine] || {}).role === "tank") drawTankLevel(b, s);
       drawOverlay(b, s);
     }
@@ -1201,11 +1233,14 @@ function drawBuildings() {
   // itens por cima de tudo, para não sumirem sob a esteira seguinte
   for (const b of visible) if (isBelt(b.machine)) drawBeltItems(b, s, now);
   drawTunnels(s, visible);
-  drawPower(s, visiblePoles);
+  drawPower(s, visiblePoles, stations.filter(b => isSubstation(b.machine)));
+  drawHighVoltage(s, stations);
   drawSelection(s);
 }
 
 const isPole = machineId => (game.machines[machineId] || {}).role === "pole";
+const isTower = machineId => (game.machines[machineId] || {}).role === "tower";
+const isSubstation = machineId => (game.machines[machineId] || {}).role === "substation";
 const poleCenter = b => ({ x: b.x + 0.5, y: b.y + 0.5 });
 
 /** Se dois postes se ligam (mesma regra do servidor: distância entre centros até o menor alcance). */
@@ -1215,12 +1250,16 @@ function polesLink(a, b) {
   return Math.hypot(ca.x - cb.x, ca.y - cb.y) <= Math.min(ra, rb) + 1e-9;
 }
 
-/** Se algum tile do retângulo fica na área de algum poste. */
+/** Se algum tile do retângulo fica na área que `b` (poste ou subestação) abastece. */
+function inSupplyOf(b, x, y, w, h) {
+  const r = game.machines[b.machine].supply, f = footprint(b.machine, b.rotation || 0);
+  return x < b.x + f.w + r && x + w > b.x - r && y < b.y + f.h + r && y + h > b.y - r;
+}
+
+/** Se algum tile do retângulo fica na área de algum poste ou subestação. */
 function inPoleSupply(x, y, w, h) {
   for (const b of game.buildings.values()) {
-    if (!isPole(b.machine)) continue;
-    const r = game.machines[b.machine].supply;
-    if (x <= b.x + r && x + w - 1 >= b.x - r && y <= b.y + r && y + h - 1 >= b.y - r) return true;
+    if ((isPole(b.machine) || isSubstation(b.machine)) && inSupplyOf(b, x, y, w, h)) return true;
   }
   return false;
 }
@@ -1228,23 +1267,23 @@ function inPoleSupply(x, y, w, h) {
 /** Ferramenta ou seleção que pede para ver as áreas dos postes. */
 function showsPowerAreas() {
   const tool = game.tool && game.machines[game.tool];
-  if (tool && (tool.role === "pole" || tool.power > 0)) return true;
+  if (tool && (tool.role === "pole" || tool.role === "substation" || tool.power > 0)) return true;
   const sel = game.selected !== null && game.buildings.get(game.selected);
-  return !!(sel && (isPole(sel.machine) || (game.machines[sel.machine] || {}).power > 0));
+  return !!(sel && (isPole(sel.machine) || isSubstation(sel.machine) || (game.machines[sel.machine] || {}).power > 0));
 }
 
-/** Postes, os fios entre eles e, quando interessa, a área que cada um abastece. */
-function drawPower(s, poles) {
-  if (!poles.length) return;
+/** Postes, os fios entre eles e até as subestações e, quando interessa, a área que cada um abastece. */
+function drawPower(s, poles, substations) {
+  if (!poles.length && !substations.length) return;
   if (showsPowerAreas()) {
     ctx.fillStyle = "rgba(74,208,224,.10)";
     ctx.strokeStyle = "rgba(74,208,224,.45)";
     ctx.lineWidth = 1;
-    for (const b of poles) {
-      const r = game.machines[b.machine].supply;
+    for (const b of [...poles, ...substations]) {
+      const r = game.machines[b.machine].supply, f = footprint(b.machine, b.rotation);
       const p = worldToScreen(b.x - r, b.y - r);
-      ctx.fillRect(p.x, p.y, (2 * r + 1) * s, (2 * r + 1) * s);
-      ctx.strokeRect(p.x, p.y, (2 * r + 1) * s, (2 * r + 1) * s);
+      ctx.fillRect(p.x, p.y, (2 * r + f.w) * s, (2 * r + f.h) * s);
+      ctx.strokeRect(p.x, p.y, (2 * r + f.w) * s, (2 * r + f.h) * s);
     }
   }
   // fios: também para postes fora da tela, se ligados a um visível
@@ -1257,6 +1296,15 @@ function drawPower(s, poles) {
     for (const b of near) {
       if (b === a || (poles.includes(b) && b.id < a.id) || !polesLink(a, b)) continue;
       const pa = worldToScreen(a.x + 0.5, a.y + 0.5), pb = worldToScreen(b.x + 0.5, b.y + 0.5);
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+    }
+  }
+  for (const b of substations) {   // postes na área da subestação estão ligados a ela
+    const f = footprint(b.machine, b.rotation);
+    for (const a of poles) {
+      if (!inSupplyOf(b, a.x, a.y, 1, 1)) continue;
+      const pa = worldToScreen(a.x + 0.5, a.y + 0.5), pb = worldToScreen(b.x + f.w / 2, b.y + f.h / 2);
       ctx.moveTo(pa.x, pa.y);
       ctx.lineTo(pb.x, pb.y);
     }
@@ -1274,6 +1322,36 @@ function drawPower(s, poles) {
   }
 }
 
+/** Torres e cabos de alta tensão. Os cabos vêm do servidor: as pontas podem estar longe da tela. */
+function drawHighVoltage(s, stations) {
+  for (const b of stations) {
+    if (!isTower(b.machine)) continue;
+    const f = footprint(b.machine, b.rotation);
+    const p = worldToScreen(b.x, b.y), w = f.w * s, h = f.h * s;
+    ctx.strokeStyle = "#14171c"; ctx.lineWidth = Math.max(3, s * 0.2);
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.beginPath();
+      ctx.moveTo(p.x + w * 0.1, p.y + h * 0.95); ctx.lineTo(p.x + w / 2, p.y + h * 0.05); ctx.lineTo(p.x + w * 0.9, p.y + h * 0.95);
+      ctx.moveTo(p.x + w * 0.1, p.y + h * 0.35); ctx.lineTo(p.x + w * 0.9, p.y + h * 0.35);
+      ctx.moveTo(p.x + w * 0.24, p.y + h * 0.65); ctx.lineTo(p.x + w * 0.76, p.y + h * 0.65);
+      ctx.stroke();
+      ctx.strokeStyle = "#b9c2cf"; ctx.lineWidth = Math.max(1.5, s * 0.09);
+    }
+  }
+  if (!game.powerLines.lines.length) return;
+  for (const [color, width] of [["rgba(20,23,28,.8)", Math.max(3, s * 0.12)], ["#e8c95a", Math.max(1.2, s * 0.05)]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (const [x0, y0, x1, y1] of game.powerLines.lines) {
+      const a = worldToScreen(x0, y0), b = worldToScreen(x1, y1);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke();
+  }
+}
+
 /** Aviso sobre energia para a prévia (não impede construir). */
 function powerHint(machineId, x, y, w, h) {
   const m = game.machines[machineId];
@@ -1282,6 +1360,13 @@ function powerHint(machineId, x, y, w, h) {
     const fake = { machine: machineId, x, y };
     const n = [...game.buildings.values()].filter(b => isPole(b.machine) && polesLink(fake, b)).length;
     return n ? ` · liga a ${n} poste${n === 1 ? "" : "s"}` : " · nenhum poste ao alcance";
+  }
+  if (m.role === "tower" || m.role === "substation") {
+    const dist = game.powerLines.nodes.map(([nx, ny, wire]) => ({ d: Math.hypot(x + w / 2 - nx, y + h / 2 - ny), wire }))
+        .sort((a, b) => a.d - b.d)[0];
+    if (!dist) return " · primeira peça de uma linha";
+    return dist.d <= Math.min(m.wire, dist.wire) ? ` · liga à linha (a ${Math.round(dist.d)} tiles)`
+        : ` · fora do alcance da linha mais próxima (${Math.round(dist.d)} de ${m.wire} tiles)`;
   }
   if (m.power > 0 && !inPoleSupply(x, y, w, h)) {
     return m.role === "generator" || m.role === "accumulator" ? " · fora da área de postes"
@@ -1622,7 +1707,10 @@ function initBuildTools(data) {
           (m.role === "generator" ? ` · gera até ${m.power} kW`
               : m.role === "accumulator" ? ` · guarda ${m.capacity / 1000} MJ, até ${m.power} kW`
               : m.power > 0 ? ` · consome ${m.power} kW` : "") +
-          (m.role === "pole" ? ` · liga postes a até ${m.wire} tiles, abastece ${2 * m.supply + 1}x${2 * m.supply + 1}` : "");
+          (m.role === "pole" ? ` · liga postes a até ${m.wire} tiles, abastece ${2 * m.supply + 1}x${2 * m.supply + 1}`
+              : m.role === "tower" || m.role === "substation" ? ` · alta tensão: liga a até ${m.wire} tiles` +
+                  (m.supply ? `, abastece ${2 * m.supply + m.width}x${2 * m.supply + m.height}` : "") : "") +
+          (m.limit ? ` · leva até ${m.limit / 1000} MW` : "");
       b.innerHTML = `${m.name} <span class="muted">${m.width}x${m.height}</span>`;
       b.style.borderLeftColor = KIND_COLOR[kind] || "#ccc";
       b.classList.toggle("active", game.tool === m.id);
@@ -1731,6 +1819,7 @@ function connect() {
         ({ name, x, y, collecting: cx === null || cx === undefined ? null : [cx, cy] })); return; }
     if (msg.type === "inspect") { renderInspect(msg); return; }
     if (msg.type === "research") { applyResearch(msg); return; }
+    if (msg.type === "powerLines") { game.powerLines = { nodes: msg.nodes, lines: msg.lines }; return; }
     if (msg.type === "goals") { applyGoals(msg); return; }
     if (msg.type === "goalReached") {
       const g = goalOf(msg.goal);

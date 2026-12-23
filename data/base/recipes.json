@@ -20,6 +20,7 @@
 
   { "id": "engrenagem", "name": "Engrenagem", "category": "montagem", "time": 1, "inputs": { "placa_ferro": 2 }, "outputs": { "engrenagem": 1 } },
   { "id": "fio_cobre", "name": "Fio de Cobre", "category": "montagem", "time": 0.5, "inputs": { "placa_cobre": 1 }, "outputs": { "fio_cobre": 2 } },
+  { "id": "trefilar_cobre", "name": "Trefilar Cobre", "category": "trefilacao", "time": 2, "inputs": { "placa_cobre": 1 }, "outputs": { "fio_cobre": 2 } },
   { "id": "circuito", "name": "Circuito Simples", "category": "montagem", "time": 2, "inputs": { "placa_ferro": 1, "fio_cobre": 3 }, "outputs": { "circuito": 1 } },
   { "id": "acido_sulfurico", "name": "Ácido Sulfúrico", "category": "quimica", "time": 3, "inputs": { "enxofre": 2, "agua": 10, "placa_ferro": 1 }, "outputs": { "acido_sulfurico": 10 } },
   { "id": "eletrolise_agua", "name": "Eletrólise da Água", "category": "eletrolise", "time": 2, "inputs": { "agua": 10 }, "outputs": { "hidrogenio": 10, "oxigenio": 5 } },

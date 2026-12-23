@@ -125,6 +125,9 @@ o **Motor a Vapor** e o **Poste Elétrico**. A montagem básica: bomba de água 
 com um poste que alcance o motor e as máquinas. O código fica em `core/.../factory` (`Power`,
 `PowerNetwork`, `Generator`, `Pole`, `Accumulator`).
 
+Os postes custam **Fio de Cobre**. O primeiro sai da **Trefiladora**, liberada na mesma pesquisa: uma máquina a
+carvão ou madeira que não precisa de eletricidade. As montadoras fazem o mesmo fio quatro vezes mais rápido.
+
 No tier 3 vêm mais duas peças:
 - **Turbina a Gás** (pesquisa Turbina a Gás, depois de Destilação e Eletrônica): 3x3, gera 2400 kW e
   queima 2,5 de metano por segundo a plena carga, sem água. Cada metano rende cerca do dobro do que
@@ -147,6 +150,16 @@ plena carga. O Reator de Fusão continua sendo quem fabrica os núcleos (e conso
 - **Postes:** ligam-se a outros postes a até `wire` tiles (7,5, entre centros) e abastecem um quadrado
   de raio `supply` (2, ou seja 5x5) em volta. Uma máquina com algum tile nessa área fica ligada. Postes
   ligados formam uma rede; uma máquina que duas redes alcançam fica numa só.
+- **Limite dos fios** (`limit`, em kW): uma rede de postes leva no máximo 5 MW. O que passa disso não é entregue nem
+  gerado, e nada queima: as máquinas só ficam mais lentas, como na falta de energia.
+- **Alta tensão** (pesquisa Alta Tensão, tier 3, depois de Eletrônica): **torres** (`tower`) e **subestações**
+  (`substation`) se ligam entre si a até 120 tiles e levam até 100 MW, sem perda. Postes não se ligam a torres.
+  A subestação (3x3) é a única ponte: um poste na área dela (3 tiles em volta) liga a rede dele à linha, trocando
+  até os 5 MW dos fios, e geradores ou máquinas na área dela ligam direto na linha, sem esse limite. É assim que
+  se aproveitam os 30 MW da Usina de Fusão.
+- **Troca pela linha:** cada rede usa primeiro os próprios geradores; a sobra cobre a falta das outras, depois
+  entram os acumuladores, e por fim o que ainda sobra carrega os acumuladores. O servidor manda os cabos
+  (`powerLines`) do mundo todo, porque as pontas costumam ficar fora da tela.
 - **Geradores** (`role: "generator"`): fornecem até `power` kW e queimam `fuel` (material → segundos
   a plena carga por unidade; pode ser fluido). Só queimam o que a rede usa: a meia carga, o combustível
   dura o dobro. O motor a vapor gera 900 kW e gasta 10 de vapor por segundo a plena carga, o que uma
@@ -164,7 +177,7 @@ plena carga. O Reator de Fusão continua sendo quem fabrica os núcleos (e conso
 - **Validador:** dá erro se há máquinas que usam energia e nenhum gerador pode funcionar, e aviso se
   uma pesquisa libera máquinas elétricas antes de haver gerador nos pré-requisitos dela. Por isso
   Destilação e Usinagem passaram a exigir Energia a Vapor.
-- **Saves antigos:** carregam sem conversão. Quem já tinha pesquisado algo que agora depende de
+- **Saves antigos:** carregam sem conversão. As redes de postes passam a ter o limite de 5 MW. Quem já tinha pesquisado algo que agora depende de
   Energia a Vapor ganha essa pesquisa (e qualquer pré-requisito novo) ao carregar. As máquinas
   elétricas que já existiam param até ganharem um poste e um gerador.
 
@@ -259,7 +272,7 @@ O estado vai como JSON (`WorldState`, com `formatVersion`): ao mudar o formato, 
 
 ## Testes de tela
 
-`python tools/uitest/energia.py`, `python tools/uitest/logistica.py` e `python tools/uitest/metas.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e
+`python tools/uitest/energia.py`, `python tools/uitest/logistica.py`, `python tools/uitest/transmissao.py` e `python tools/uitest/metas.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e
 banco temporários, confere a tela e tira capturas. Detalhes em `tools/uitest/README.md`.
 
 ## Adicionar conteúdo

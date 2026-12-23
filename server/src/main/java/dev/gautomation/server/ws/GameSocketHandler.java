@@ -17,6 +17,7 @@ import dev.gautomation.core.build.WorldEvent;
 import dev.gautomation.core.factory.BeltItem;
 import dev.gautomation.core.factory.Factory;
 import dev.gautomation.core.factory.FactoryView;
+import dev.gautomation.core.factory.PowerLines;
 import dev.gautomation.core.goal.Goals;
 import dev.gautomation.core.player.AvatarProblem;
 import dev.gautomation.core.player.AvatarView;
@@ -59,6 +60,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>metas: {@code {type:"deliverGoal", reqId}} passa do estoque do Núcleo para a meta em andamento. O servidor
  *       manda {@code goals} (nível, cumpridas, atual, entregue) ao conectar e quando muda, e {@code goalReached}
  *       ({@code goal}, {@code level}) a todos ao cumprir.</li>
+ *   <li>alta tensão: {@code powerLines} ({@code nodes: [[x, y, alcance]]}, {@code lines: [[x0, y0, x1, y1]]}, centros
+ *       em tiles) ao conectar e quando muda, do mundo todo: as torres ficam longe demais para caber numa visão.</li>
  *   <li>personagem: {@code {type:"move", dx, dy}} (direção, -1 a 1; 0, 0 para), {@code {type:"collect", reqId, x, y}}
  *       (começa a coletar à mão; continua até {@code {type:"stopCollect"}}), {@code {type:"deposit", reqId}} (mochila →
  *       Núcleo), {@code {type:"withdraw", reqId, item, qty}} (Núcleo → mochila), {@code {type:"take", reqId, id}}
@@ -96,6 +99,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
     /** Metas enviadas por último a todos, como a pesquisa. */
     private Goals sentGoals;
     private long sentGoalsVersion = -1;
+    private PowerLines sentLines = PowerLines.NONE;
     /** Lado máximo da região de uma visão, em chunks (16x16, igual à API de chunks). */
     static final int MAX_VIEW = 16;
     private final World world;
@@ -126,6 +130,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
         world.enqueue(w -> {
             send(safe, researchMessage(w.research()));
             send(safe, goalsMessage(w.goals()));
+            send(safe, linesMessage(w.factory().powerLines()));
             send(safe, meMessage(w.join(player.id(), player.name()), w));
         });
         broadcastPlayers();
@@ -445,6 +450,20 @@ public class GameSocketHandler extends TextWebSocketHandler {
         sentGoals = g;
         sentGoalsVersion = g.version();
         broadcast(goalsMessage(g));
+    }
+
+    private static Map<String, Object> linesMessage(PowerLines p) {
+        return Map.of("type", "powerLines",
+                "nodes", p.nodes().stream().map(n -> List.of(n.x(), n.y(), n.wire())).toList(),
+                "lines", p.lines().stream().map(l -> List.of(l.x0(), l.y0(), l.x1(), l.y1())).toList());
+    }
+
+    /** Na thread do tick: manda as linhas de alta tensão a todos se mudaram desde o último envio. */
+    public void broadcastPowerLinesIfChanged(World world) {
+        PowerLines p = world.factory().powerLines();
+        if (p.equals(sentLines)) return;
+        sentLines = p;
+        broadcast(linesMessage(p));
     }
 
     /** Janela de um segundo para limitar comandos por conexão. */

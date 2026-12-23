@@ -34,7 +34,7 @@ def h2_jar():
 
 def start_server(*extra):
     log = open(OUT + "/server.log", "a", encoding="utf-8")
-    p = subprocess.Popen([JAVA, "-jar", JAR, f"--server.port={PORT}", f"--spring.datasource.url=jdbc:h2:file:{DB}", *extra],
+    p = subprocess.Popen([JAVA, "-Xms64m", "-Xmx512m", "-jar", JAR, f"--server.port={PORT}", f"--spring.datasource.url=jdbc:h2:file:{DB}", *extra],
                          cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
     for _ in range(60):
         try:

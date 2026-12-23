@@ -48,7 +48,7 @@ dump(WORK + "/snap.json")
 s = json.load(open(WORK + "/snap.json", encoding="utf-8"))
 s["research"]["completed"] = ["*"]
 s["research"]["stock"] = {"placa_ferro": 2000, "placa_cobre": 2000, "madeira": 1000, "minerio_ferro": 1000, "carvao": 1000}
-s["avatars"][0]["backpack"] = {"placa_ferro": 120, "placa_cobre": 60, "madeira": 30, "minerio_ferro": 30, "enxofre": 10}
+s["avatars"][0]["backpack"] = {"placa_ferro": 120, "placa_cobre": 60, "madeira": 30, "minerio_ferro": 30, "enxofre": 10, "fio_cobre": 10}
 json.dump(s, open(WORK + "/snap.json", "w", encoding="utf-8"))
 load(WORK + "/snap.json")
 

@@ -15,7 +15,7 @@
   { "id": "enxofre", "name": "Enxofre", "tier": 2, "state": "solido" },
 
   { "id": "engrenagem", "name": "Engrenagem", "tier": 3, "state": "solido" },
-  { "id": "fio_cobre", "name": "Fio de Cobre", "tier": 3, "state": "solido" },
+  { "id": "fio_cobre", "name": "Fio de Cobre", "tier": 2, "state": "solido" },
   { "id": "circuito", "name": "Circuito Simples", "tier": 3, "state": "solido" },
   { "id": "acido_sulfurico", "name": "Ácido Sulfúrico", "tier": 3, "state": "liquido", "color": "#d6d24a" },
   { "id": "hidrogenio", "name": "Hidrogênio", "tier": 3, "state": "gas", "color": "#bcd8ff" },

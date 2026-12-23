@@ -25,10 +25,12 @@ import java.util.Map;
  * @param power         kW: o que a máquina consome da rede elétrica para trabalhar a toda velocidade, ou, num
  *                      gerador, o máximo que ele fornece; num acumulador, o máximo que ele carrega ou
  *                      descarrega. 0 = não usa energia
- * @param wire          poste: até que distância (em tiles, entre centros) ele se liga a outros postes
- * @param supply        poste: raio da área que ele abastece; uma máquina com algum tile dentro fica ligada
+ * @param wire          poste: até que distância (em tiles, entre centros) ele se liga a outros postes; torres e
+ *                      subestações, da mesma forma, só entre si
+ * @param supply        poste ou subestação: raio da área que abastece; uma máquina com algum tile dentro fica ligada
  * @param tunnel        esteira ou tubo subterrâneo: quantos tiles pode passar por baixo até a outra ponta.
  *                      0 = peça comum
+ * @param limit         poste, torre ou subestação: kW que a rede dela leva no máximo; o excesso não passa. 0 = sem limite
  */
 public record Machine(
         String id,
@@ -48,13 +50,14 @@ public record Machine(
         double power,
         double wire,
         int supply,
-        int tunnel) {
+        int tunnel,
+        double limit) {
 
     /** Maior lado permitido, em tiles. Uma máquina cobre no máximo 2x2 chunks. */
     public static final int MAX_SIZE = 16;
 
     public static final java.util.Set<String> ROLES = java.util.Set.of("belt", "splitter", "storage", "pipe", "tank", "pump", "valve", "lab",
-            "generator", "pole", "accumulator");
+            "generator", "pole", "accumulator", "tower", "substation");
 
     public Machine {
         if (role != null && role.isBlank()) role = null;
@@ -71,14 +74,14 @@ public record Machine(
                    boolean startUnlocked, boolean virtual, int width, int height, String role, int capacity,
                    Map<String, Integer> cost, Map<String, Double> fuel) {
         this(id, name, kind, tier, categories, speed, startUnlocked, virtual, width, height, role, capacity, cost, fuel,
-                0, 0, 0, 0);
+                0, 0, 0, 0, 0);
     }
 
     public Machine(String id, String name, String kind, int tier, List<String> categories, double speed,
                    boolean startUnlocked, boolean virtual, int width, int height, String role, int capacity,
                    Map<String, Integer> cost, Map<String, Double> fuel, double power, double wire, int supply) {
         this(id, name, kind, tier, categories, speed, startUnlocked, virtual, width, height, role, capacity, cost, fuel,
-                power, wire, supply, 0);
+                power, wire, supply, 0, 0);
     }
 
     public boolean isGenerator() {
@@ -87,6 +90,11 @@ public record Machine(
 
     public boolean isPole() {
         return "pole".equals(role);
+    }
+
+    /** Nó de linha de alta tensão: torre ou subestação. */
+    public boolean isHighVoltage() {
+        return "tower".equals(role) || "substation".equals(role);
     }
 
     public boolean isAccumulator() {

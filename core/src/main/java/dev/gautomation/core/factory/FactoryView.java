@@ -22,7 +22,7 @@ public record FactoryView(long tick, List<MachineView> machines, List<BeltView> 
      * @param connected    se algum poste a alcança
      * @param satisfaction fração do pedido que a rede está dando (0..1)
      * @param load         gerador: fração da potência em uso
-     * @param capacity     kW que os geradores da rede podem dar agora
+     * @param capacity     kW de geradores ao alcance da rede agora (com a sobra que chega pela linha de alta tensão)
      * @param demand       kW pedidos pelas máquinas da rede
      * @param supplied     kW fornecidos
      * @param reserve      kW que os acumuladores da rede podem dar agora
@@ -30,11 +30,17 @@ public record FactoryView(long tick, List<MachineView> machines, List<BeltView> 
      * @param stored       kJ guardados nos acumuladores da rede
      * @param storage      kJ que cabem nos acumuladores da rede
      * @param flow         acumulador: kW dele (negativo = descarregando)
+     * @param limit        kW que os fios da rede levam no máximo (0 = sem limite)
+     * @param highVoltage  se é uma linha de alta tensão (torres e subestações)
+     * @param linked       rede de postes: se está ligada a uma linha de alta tensão
+     * @param transfer     linha: kW que ela leva; rede de postes: kW recebidos da linha (negativo = enviados)
+     * @param locals       linha: redes de postes ligadas a ela
      */
     public record PowerInfo(double machineKw, boolean connected, double satisfaction, double load, double capacity,
                             double demand, double supplied, int poles, int consumers, int generators,
                             double reserve, double charging, double stored, double storage, int accumulators,
-                            double flow) {}
+                            double flow, double limit, boolean highVoltage, boolean linked, double transfer,
+                            int locals) {}
 
     /** Tubo ou tanque. @param fill fração ocupada da rede dele (0..1); fluid null se vazia */
     public record PipeView(long id, String fluid, double fill) {}

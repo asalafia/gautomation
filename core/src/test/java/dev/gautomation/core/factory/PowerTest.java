@@ -311,4 +311,122 @@ class PowerTest {
         run(w, 2);
         assertEquals(1, plant.fuel().getOrDefault("nucleo_fusao", 0), "o núcleo da esteira entrou na usina");
     }
+
+    /** Lugar livre para construir {@code machine} a partir de (x, y), para leste. */
+    private static Building placeNear(World w, String machine, int x, int y) {
+        for (int dx = 0; dx < 40; dx++) {
+            for (int dy = 0; dy < 40; dy++) {
+                var r = w.place(machine, x + dx, y + dy, 0);
+                if (r.isOk()) return r.building();
+            }
+        }
+        throw new AssertionError("sem lugar para " + machine);
+    }
+
+    /** Subestação (3x3) e, a leste, uma rede de postes com uma montadora; o poste fica na área da subestação. */
+    private record Station(Building substation, Building pole, Building assembler) {}
+
+    private static Station station(World w) {
+        List<Building> b = placeLayout(w, 64, new FactoryTest.Piece("subestacao", 0, 0, 0),
+                new FactoryTest.Piece("poste", 5, 1, 0), new FactoryTest.Piece("montadora_1", 7, 0, 0));
+        return new Station(b.get(0), b.get(1), b.get(2));
+    }
+
+    @Test
+    void highVoltageCarriesPowerFarAwayThroughSubstations() {
+        World w = powered();
+        Station far = station(w);
+        Producer assembler = entity(w, far.assembler(), Producer.class);
+        assertNull(w.factory().setRecipe(far.assembler().id(), "engrenagem"));
+        Building src = placeNear(w, "subestacao", far.substation().x() + 180, far.substation().y());
+        Building plant = placeNear(w, "usina_fusao", src.x() - 5, src.y());
+        Power p = w.factory().power();
+        PowerNetwork local = p.of(assembler);
+        assertNotSame(p.of(w.factory().entity(src.id())), local.line, "180 tiles: longe demais sem torre");
+
+        placeNear(w, "torre_alta_tensao", far.substation().x() + 90, far.substation().y());
+        local = p.of(assembler);
+        PowerNetwork line = p.of(w.factory().entity(src.id()));
+        assertSame(line, local.line, "a torre do meio liga as duas subestações");
+        assertSame(line, p.of(w.factory().entity(plant.id())), "a usina liga direto na subestação");
+        assertEquals(3, w.factory().powerLines().nodes().size());
+        assertEquals(2, w.factory().powerLines().lines().size(), "três nós, dois cabos");
+
+        assertEquals(1, w.factory().refuel(plant.id(), "nucleo_fusao", 1));
+        for (int i = 0; i < Factory.TICKS_PER_SECOND; i++) {
+            feedGears(assembler);
+            w.tick();
+        }
+        local = p.of(assembler);
+        assertEquals(Status.WORKING, assembler.status());
+        assertEquals(1.0, local.satisfaction, 1e-9);
+        assertEquals(150, local.imported, 1e-6);
+        assertEquals(150, local.line.transferred, 1e-6);
+        assertEquals(150.0 / 30000, entity(w, plant, Generator.class).load(), 1e-9, "sem perda na linha");
+    }
+
+    @Test
+    void copperWiresLimitWhatALocalNetworkGets() {
+        World w = powered();
+        Station s = station(w);
+        Producer assembler = entity(w, s.assembler(), Producer.class);
+        Building plant = placeNear(w, "usina_fusao", s.substation().x(), s.substation().y() + 3);
+        Power p = w.factory().power();
+        assertSame(p.of(w.factory().entity(s.substation().id())), p.of(w.factory().entity(plant.id())));
+        w.factory().refuel(plant.id(), "nucleo_fusao", 1);
+        for (int i = 0; i < 3; i++) {
+            p.draw(assembler, 20_000);
+            w.tick();
+        }
+        PowerNetwork local = p.of(assembler);
+        assertEquals(5000, local.supplied, 1e-6, "20 MW pedidos, os fios levam 5");
+        assertEquals(0.25, local.satisfaction, 1e-6);
+        assertEquals(5000.0 / 30000, entity(w, plant, Generator.class).load(), 1e-9, "o excesso não é gerado");
+        // direto na subestação, a mesma máquina recebe tudo
+        PowerNetwork line = local.line;
+        line.requested += 20_000;
+        w.tick();
+        assertEquals(20_000, line.supplied, 1e-6);
+        assertEquals(1.0, line.satisfaction, 1e-9);
+    }
+
+    @Test
+    void accumulatorsOfOneNetworkHelpAnotherThroughTheLine() {
+        World w = powered();
+        Station s = station(w);
+        Producer assembler = entity(w, s.assembler(), Producer.class);
+        Building acc = placeNear(w, "acumulador", s.substation().x(), s.substation().y() + 3);
+        Accumulator a = entity(w, acc, Accumulator.class);
+        a.apply(5000.0 * Factory.TICKS_PER_SECOND);   // cheio
+        Power p = w.factory().power();
+        w.tick();
+        p.draw(assembler, 150);
+        w.tick();
+        PowerNetwork local = p.of(assembler);
+        assertSame(p.of(a), local.line);
+        assertEquals(1.0, local.satisfaction, 1e-9);
+        assertEquals(-150, a.flow(), 1e-6);
+        assertEquals(150, local.imported, 1e-6);
+    }
+
+    @Test
+    void polesDoNotLinkToTowers() {
+        World w = powered();
+        List<Building> b = placeLayout(w, 64, new FactoryTest.Piece("poste", 0, 0, 0),
+                new FactoryTest.Piece("torre_alta_tensao", 2, 0, 0));
+        Power p = w.factory().power();
+        assertNotSame(p.of(w.factory().entity(b.get(0).id())), p.of(w.factory().entity(b.get(1).id())));
+        assertNull(p.of(w.factory().entity(b.get(0).id())).line, "só subestação liga postes à linha");
+    }
+
+    @Test
+    void wireDrawingNeedsNoElectricity() {
+        World w = powered();
+        List<Building> b = placeLayout(w, 64, new FactoryTest.Piece("trefiladora", 0, 0, 0));
+        Producer mill = entity(w, b.getFirst(), Producer.class);
+        assertEquals(1, w.factory().refuel(mill.id(), "carvao", 1));
+        mill.insert("placa_cobre", null);
+        run(w, 3);
+        assertEquals(2, mill.outputs().get("fio_cobre"));
+    }
 }

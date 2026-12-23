@@ -38,6 +38,7 @@ public class GameLoopService implements SmartLifecycle {
             if (tick % broadcastEvery == 0) {
                 sockets.broadcastResearchIfChanged(world);
                 sockets.broadcastGoalsIfChanged(world);
+                sockets.broadcastPowerLinesIfChanged(world);
             }
             if (saveEvery > 0 && tick % saveEvery == 0) {
                 saves.saveAsync(world.snapshot(), "auto");

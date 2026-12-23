@@ -80,6 +80,11 @@ public final class Factory {
         return power;
     }
 
+    /** As linhas de alta tensão, para desenhar. O objeto só muda quando as redes são refeitas. */
+    public PowerLines powerLines() {
+        return power.lines();
+    }
+
     java.util.Collection<Entity> entities() {
         return entities.values();
     }
@@ -111,7 +116,7 @@ public final class Factory {
         if ("pump".equals(role) || "valve".equals(role)) return new FluidMover(this, b, m);
         if ("lab".equals(role)) return new Lab(this, b, m);
         if ("generator".equals(role)) return new Generator(this, b, m);
-        if ("pole".equals(role)) return new Pole(this, b, m);
+        if (m.isPole() || m.isHighVoltage()) return new Pole(this, b, m);
         if ("accumulator".equals(role)) return new Accumulator(this, b, m);
         if (role == null && !m.categories().isEmpty()) return new Producer(this, b, m);
         return null;
@@ -225,7 +230,7 @@ public final class Factory {
                     List.of(), Map.of(), 0, powerInfo(e));
         }
         if (e instanceof Pole) {
-            return new FactoryView.Inspect(id, m.id(), "pole", null, null, List.of(), Map.of(), Map.of(), 0, 0, List.of(), 0,
+            return new FactoryView.Inspect(id, m.id(), m.role(), null, null, List.of(), Map.of(), Map.of(), 0, 0, List.of(), 0,
                     null, 0, 0, 0, List.of(), Map.of(), 0, powerInfo(e));
         }
         if (e instanceof Storage s) {
@@ -263,10 +268,13 @@ public final class Factory {
         double kw = e.machine.power();
         double load = e instanceof Generator g ? g.load() : 0;
         double flow = e instanceof Accumulator a ? a.flow() : 0;
-        if (n == null) return new FactoryView.PowerInfo(kw, false, 0, load, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        return new FactoryView.PowerInfo(kw, true, round(n.satisfaction), round(load), round(n.capacity), round(n.demand),
+        if (n == null) return new FactoryView.PowerInfo(kw, false, 0, load, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, false, false, 0, 0);
+        return new FactoryView.PowerInfo(kw, true, round(n.satisfaction), round(load), round(n.offered), round(n.demand),
                 round(n.supplied), n.poles.size(), n.consumers.size(), n.generators.size(), round(n.reserve),
-                round(n.charging), Math.round(n.stored()), n.storage(), n.accumulators.size(), round(flow));
+                round(n.charging), Math.round(n.stored()), n.storage(), n.accumulators.size(), round(flow),
+                n.limit == Double.MAX_VALUE ? 0 : n.limit, n.highVoltage, n.line != null,
+                round(n.highVoltage ? n.transferred : n.imported), n.locals.size());
     }
 
     private static double round(double v) {
