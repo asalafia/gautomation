@@ -22,6 +22,7 @@ import dev.gautomation.core.goal.Goals;
 import dev.gautomation.core.player.AvatarProblem;
 import dev.gautomation.core.player.AvatarView;
 import dev.gautomation.core.player.Outcome;
+import dev.gautomation.core.player.Person;
 import dev.gautomation.core.research.Research;
 import dev.gautomation.core.world.Chunk;
 import dev.gautomation.core.sim.World;
@@ -34,6 +35,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -70,6 +72,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *       Junto com cada {@code state}, o servidor manda {@code me} (posição, mochila, coleta) e o {@code state} leva
  *       {@code a: [[nome, x, y, coletaX, coletaY]]}, os personagens online na região. {@code explored} (chunks
  *       [cx, cy, ...]) vai a todos quando a névoa recua.</li>
+ *   <li>permissões: {@code {type:"trust", reqId, player, on}} deixa outro jogador (id) remover e configurar as
+ *       construções de quem pede, ou deixa de deixar; sem {@code player}, vale para todos. O servidor manda {@code people}
+ *       ({@code me}, {@code open}, {@code list: [{id, name, trusted, allowsMe}]}) ao conectar e quando muda.</li>
  * </ul>
  * Só abre com login ({@link AuthHandshakeInterceptor}); o {@code welcome} leva o jogador
  * ({@code {name, admin}}), e {@code players} (nomes de quem está online) vai a todos quando alguém entra ou sai.
@@ -99,6 +104,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
     /** Metas enviadas por último a todos, como a pesquisa. */
     private Goals sentGoals;
     private long sentGoalsVersion = -1;
+    private long sentPeopleVersion = -1;
     private PowerLines sentLines = PowerLines.NONE;
     /** Lado máximo da região de uma visão, em chunks (16x16, igual à API de chunks). */
     static final int MAX_VIEW = 16;
@@ -132,6 +138,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
             send(safe, goalsMessage(w.goals()));
             send(safe, linesMessage(w.factory().powerLines()));
             send(safe, meMessage(w.join(player.id(), player.name()), w));
+            send(safe, peopleMessage(player.id(), w.avatars().people()));
         });
         broadcastPlayers();
     }
@@ -150,7 +157,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
         String type = msg.path("type").asString("");
         long reqId = msg.path("reqId").asLong(0);
         if (!List.of("place", "remove", "setRecipe", "setFilter", "inspect", "view", "research", "deliverGoal", "collect", "stopCollect", "take",
-                "move", "deposit", "withdraw", "refuel").contains(type)) {
+                "move", "deposit", "withdraw", "refuel", "trust").contains(type)) {
             send(safe, Map.of("type", "error", "message", "Tipo de mensagem desconhecido: " + type));
             return;
         }
@@ -158,7 +165,9 @@ public class GameSocketHandler extends TextWebSocketHandler {
             send(safe, rejected(reqId, "RATE_LIMIT", "Comandos demais por segundo"));
             return;
         }
-        long pid = players.get(session.getId()).id();
+        Player player = players.get(session.getId());
+        long pid = player.id();
+        boolean admin = player.admin();
         switch (type) {
             case "move" -> {
                 double dx = msg.path("dx").asDouble(0), dy = msg.path("dy").asDouble(0);
@@ -207,7 +216,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
                 long id = msg.path("id").asLong(0);
                 String recipe = msg.path("recipe").isString() ? msg.path("recipe").asString() : null;
                 world.enqueue(w -> {
-                    Factory.RecipeProblem p = w.setRecipe(id, recipe);
+                    Factory.RecipeProblem p = w.setRecipe(pid, admin, id, recipe);
                     if (p != null) send(safe, rejected(reqId, p.name(), p.message()));
                 });
                 return;
@@ -216,8 +225,21 @@ public class GameSocketHandler extends TextWebSocketHandler {
                 long id = msg.path("id").asLong(0);
                 String item = msg.path("item").isString() ? msg.path("item").asString() : null;
                 world.enqueue(w -> {
-                    Factory.RecipeProblem p = w.setFilter(id, item);
+                    Factory.RecipeProblem p = w.setFilter(pid, admin, id, item);
                     if (p != null) send(safe, rejected(reqId, p.name(), p.message()));
+                });
+                return;
+            }
+            case "trust" -> {
+                if (!msg.path("on").isBoolean() || (msg.has("player") && !msg.path("player").isIntegralNumber())) {
+                    send(safe, rejected(reqId, "BAD_REQUEST", "Permissão inválida"));
+                    return;
+                }
+                boolean on = msg.path("on").asBoolean(), all = !msg.has("player");
+                long other = msg.path("player").asLong(0);
+                world.enqueue(w -> {
+                    boolean ok = all ? w.avatars().trustAll(pid, on) : w.avatars().trust(pid, other, on);
+                    if (!ok) send(safe, rejected(reqId, "UNKNOWN_PLAYER", "Esse jogador não está neste mundo"));
                 });
                 return;
             }
@@ -267,7 +289,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
             int rotation = msg.path("rotation").asInt(0);
             world.enqueue(w -> reply(safe, reqId, w.place(pid, machine, x, y, rotation)));
         } else {
-            world.enqueue(w -> reply(safe, reqId, w.remove(pid, x, y)));
+            world.enqueue(w -> reply(safe, reqId, w.remove(pid, admin, x, y)));
         }
     }
 
@@ -450,6 +472,35 @@ public class GameSocketHandler extends TextWebSocketHandler {
         sentGoals = g;
         sentGoalsVersion = g.version();
         broadcast(goalsMessage(g));
+    }
+
+    /** Os outros jogadores do mundo, do ponto de vista de {@code playerId}. */
+    private static Map<String, Object> peopleMessage(long playerId, List<Person> people) {
+        Set<Long> trusted = Set.of();
+        boolean open = false;
+        for (Person p : people) {
+            if (p.id() != playerId) continue;
+            trusted = p.trusted();
+            open = p.open();
+        }
+        List<Object> list = new ArrayList<>();
+        for (Person p : people) {
+            if (p.id() == playerId) continue;
+            list.add(Map.of("id", p.id(), "name", p.name(), "trusted", trusted.contains(p.id()), "allowsMe", p.allows(playerId)));
+        }
+        return Map.of("type", "people", "me", playerId, "open", open, "list", list);
+    }
+
+    /** Na thread do tick: manda a cada um os jogadores e as permissões, se mudaram desde o último envio. */
+    public void sendPeopleIfChanged(World world) {
+        long v = world.avatars().peopleVersion();
+        if (v == sentPeopleVersion) return;
+        sentPeopleVersion = v;
+        List<Person> people = world.avatars().people();
+        for (var e : sessions.entrySet()) {
+            Player p = players.get(e.getKey());
+            if (p != null) send(e.getValue(), peopleMessage(p.id(), people));
+        }
     }
 
     private static Map<String, Object> linesMessage(PowerLines p) {

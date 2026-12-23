@@ -107,15 +107,16 @@ public final class Buildings {
     }
 
     public BuildResult place(WorldMap map, String machineId, int x, int y, int rotation) {
-        return place(map, machineId, x, y, rotation, null);
+        return place(map, machineId, x, y, rotation, null, null);
     }
 
-    /** Coloca, guardando na construção o que foi pago por ela ({@link Building#paid}). */
-    public BuildResult place(WorldMap map, String machineId, int x, int y, int rotation, java.util.Map<String, Integer> paid) {
+    /** Coloca, guardando na construção o que foi pago por ela ({@link Building#paid}) e de quem ela é (null = de todos). */
+    public BuildResult place(WorldMap map, String machineId, int x, int y, int rotation, java.util.Map<String, Integer> paid,
+                             Long owner) {
         BuildResult r = check(map, machineId, x, y, rotation);
         if (!r.isOk()) return r;
         Building b = r.building();
-        b = new Building(nextId++, b.machine(), b.x(), b.y(), b.rotation(), paid);
+        b = new Building(nextId++, b.machine(), b.x(), b.y(), b.rotation(), paid, owner);
         add(b);
         return BuildResult.ok(b);
     }

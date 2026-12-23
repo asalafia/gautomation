@@ -44,9 +44,10 @@ public record WorldState(int formatVersion, long tick, long seed, List<Building>
      *   <li>+ metas de entrega. Mundos anteriores começam da primeira meta.</li>
      *   <li>+ chunks congelados. Nos mundos anteriores são os já explorados, calculados ao carregar: o mapa deles
      *       não muda, e o urânio aparece no resto.</li>
+     *   <li>+ dono das construções e permissões entre jogadores. As construções anteriores não têm dono: são de todos.</li>
      * </ol>
      */
-    public static final int CURRENT_FORMAT = 10;
+    public static final int CURRENT_FORMAT = 11;
 
     public WorldState {
         buildings = buildings == null ? List.of() : List.copyOf(buildings);
@@ -141,6 +142,11 @@ public record WorldState(int formatVersion, long tick, long seed, List<Building>
             // os chunks congelados saem da exploração: quem preenche é o World, ao restaurar
             s = new WorldState(10, s.tick(), s.seed(), s.buildings(), s.nextBuildingId(), s.states(), s.research(),
                     s.avatars(), s.explored(), s.goals());
+        }
+        if (s.formatVersion() == 10) {
+            // v10 não tinha donos: os campos novos chegam vazios
+            s = new WorldState(11, s.tick(), s.seed(), s.buildings(), s.nextBuildingId(), s.states(), s.research(),
+                    s.avatars(), s.explored(), s.goals(), s.frozen());
         }
         return s;
     }

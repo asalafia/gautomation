@@ -1,7 +1,10 @@
 package dev.gautomation.core.player;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * O personagem de um jogador: anda pelo mapa, coleta à mão, carrega itens na mochila e constrói perto de si.
@@ -29,6 +32,10 @@ public final class Avatar {
     /** Direção pedida pelo jogador, de -1 a 1 em cada eixo. */
     double dx, dy;
     final Map<String, Integer> backpack = new TreeMap<>();
+    /** Quem pode mexer nas construções dele. */
+    final Set<Long> trusted = new TreeSet<>();
+    /** Se qualquer jogador pode. */
+    boolean open;
     /** Conexões abertas do jogador (abas); 0 = offline. */
     int sessions;
     int[] collecting;
@@ -76,6 +83,6 @@ public final class Avatar {
     }
 
     AvatarState save() {
-        return new AvatarState(playerId, name, x, y, backpack);
+        return new AvatarState(playerId, name, x, y, backpack, List.copyOf(trusted), open);
     }
 }

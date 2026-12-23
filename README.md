@@ -273,7 +273,17 @@ Para jogar é preciso entrar com uma conta: a página abre com a tela de login, 
 - API: `POST /api/auth/register` e `POST /api/auth/login` com `{name, password}`, `POST /api/auth/logout`, `GET /api/auth/me`.
 - O WebSocket só abre com login (senão, 401 no handshake). O `welcome` traz o jogador, e `players` (nomes online) vai a todos
   quando alguém entra ou sai. Sair da conta fecha as conexões daquela sessão.
-- Ainda não há dono das construções: qualquer jogador logado constrói, remove e pesquisa no mundo compartilhado.
+
+### Dono das construções
+
+- Cada construção guarda quem a fez (`owner`, o id da conta). Só o dono, quem ele autorizou e os administradores podem
+  removê-la ou trocar a receita e o filtro; aos outros o servidor responde `NOT_OWNER`. O alcance vale para todos.
+- O botão **Permissões** lista os jogadores que já entraram neste mundo: marque quem pode mexer nas suas construções, ou
+  "Todos os jogadores". A permissão vale só num sentido, para todas as construções de quem a deu, e fica no save.
+- Continua livre para todos: construir ao lado, ligar esteiras, pegar itens, abastecer, pesquisar e entregar metas.
+- Construções de saves anteriores ao formato 11 não têm dono: são de todos.
+- WebSocket: `{type:"trust", reqId, player, on}` (sem `player`, vale para todos); o servidor manda `people` ao conectar e
+  quando algo muda.
 
 ## Saves (H2)
 
@@ -291,7 +301,7 @@ O estado vai como JSON (`WorldState`, com `formatVersion`): ao mudar o formato, 
 
 ## Testes de tela
 
-`python tools/uitest/energia.py`, `python tools/uitest/logistica.py`, `python tools/uitest/transmissao.py`, `python tools/uitest/nuclear.py` e `python tools/uitest/metas.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e
+`python tools/uitest/energia.py`, `python tools/uitest/logistica.py`, `python tools/uitest/transmissao.py`, `python tools/uitest/nuclear.py`, `python tools/uitest/dono.py` e `python tools/uitest/metas.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e
 banco temporários, confere a tela e tira capturas. Detalhes em `tools/uitest/README.md`.
 
 ## Adicionar conteúdo

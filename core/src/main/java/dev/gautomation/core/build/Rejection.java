@@ -12,6 +12,7 @@ public enum Rejection {
     ROCK("Não dá para construir sobre rocha"),
     NEEDS_DEPOSIT("Essa máquina precisa ficar sobre uma jazida que ela consiga extrair"),
     NOTHING_HERE("Não há construção nesse lugar"),
+    NOT_OWNER("Essa construção é de outro jogador, que não deu permissão a você"),
     LOCKED("Essa máquina ainda não foi pesquisada"),
     TOO_EXPENSIVE("Faltam materiais para essa construção"),
     OUT_OF_REACH("Longe demais do seu personagem"),

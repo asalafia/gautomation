@@ -122,7 +122,7 @@ public final class World {
         if (avatars.blocks(machine) && avatars.anyIn(x, y, probe.width(m.width(), m.height()), probe.height(m.width(), m.height()))) {
             return BuildResult.rejected(Rejection.AVATAR_IN_THE_WAY);
         }
-        BuildResult r = buildings.place(map, machine, x, y, rotation, cost);
+        BuildResult r = buildings.place(map, machine, x, y, rotation, cost, null);
         if (!r.isOk()) return r;
         research.spend(cost);
         factory.add(r.building());
@@ -150,7 +150,7 @@ public final class World {
         if (!avatars.missing(playerId, cost).isEmpty()) return BuildResult.rejected(Rejection.TOO_EXPENSIVE);
         int w = probe.width(m.width(), m.height()), h = probe.height(m.width(), m.height());
         if (avatars.blocks(machine) && avatars.anyIn(x, y, w, h)) return BuildResult.rejected(Rejection.AVATAR_IN_THE_WAY);
-        BuildResult r = buildings.place(map, machine, x, y, rotation, cost);
+        BuildResult r = buildings.place(map, machine, x, y, rotation, cost, playerId);
         if (!r.isOk()) return r;
         avatars.pay(playerId, cost);
         factory.add(r.building());
@@ -159,13 +159,19 @@ public final class World {
     }
 
     /**
-     * Remove pelo personagem: precisa estar ao alcance. O que foi pago e o que estava guardado na construção
+     * Remove pelo personagem: precisa estar ao alcance, e ter permissão do dono se for de outro jogador. O que foi pago e o que estava guardado na construção
      * voltam para a mochila; o que não couber vai para o Núcleo.
      */
     public BuildResult remove(long playerId, int x, int y) {
+        return remove(playerId, false, x, y);
+    }
+
+    /** O mesmo, com {@code admin} dispensando a permissão do dono (mas não o alcance). */
+    public BuildResult remove(long playerId, boolean admin, int x, int y) {
         if (!avatars.exists(playerId)) return BuildResult.rejected(Rejection.NO_AVATAR);
         Building b = buildings.at(x, y);
         if (b == null) return BuildResult.rejected(Rejection.NOTHING_HERE);
+        if (!admin && !avatars.mayEdit(playerId, b)) return BuildResult.rejected(Rejection.NOT_OWNER);
         Machine m = data.machines().get(b.machine());
         int w = m == null ? 1 : b.width(m.width(), m.height()), h = m == null ? 1 : b.height(m.width(), m.height());
         if (!unlockAll && !avatars.inReach(playerId, b.x(), b.y(), w, h)) return BuildResult.rejected(Rejection.OUT_OF_REACH);
@@ -215,6 +221,20 @@ public final class World {
 
     public Factory.RecipeProblem setFilter(long buildingId, String item) {
         return factory.setFilter(buildingId, item);
+    }
+
+    /** Escolhe a receita pelo jogador: numa construção de outro, precisa da permissão do dono ou ser administrador. */
+    public Factory.RecipeProblem setRecipe(long playerId, boolean admin, long buildingId, String recipe) {
+        return mayEdit(playerId, admin, buildingId) ? setRecipe(buildingId, recipe) : Factory.RecipeProblem.NOT_OWNER;
+    }
+
+    public Factory.RecipeProblem setFilter(long playerId, boolean admin, long buildingId, String item) {
+        return mayEdit(playerId, admin, buildingId) ? setFilter(buildingId, item) : Factory.RecipeProblem.NOT_OWNER;
+    }
+
+    private boolean mayEdit(long playerId, boolean admin, long buildingId) {
+        Building b = buildings.get(buildingId);
+        return admin || b == null || avatars.mayEdit(playerId, b);
     }
 
     /** Funcionamento das construções que encostam no retângulo de chunks. Thread do tick. */

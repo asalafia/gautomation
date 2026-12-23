@@ -35,6 +35,7 @@ public final class Avatars {
 
     private final World world;
     private final Map<Long, Avatar> avatars = new LinkedHashMap<>();
+    private long peopleVersion;
 
     public Avatars(World world) {
         this.world = world;
@@ -46,8 +47,10 @@ public final class Avatars {
     public AvatarView join(long playerId, String name) {
         Avatar a = avatars.computeIfAbsent(playerId, id -> {
             double[] p = spawnPoint();
+            peopleVersion++;
             return new Avatar(id, name, p[0], p[1]);
         });
+        if (!name.equals(a.name)) peopleVersion++;
         a.name = name;
         a.sessions++;
         a.version++;
@@ -185,6 +188,42 @@ public final class Avatars {
     public int give(long playerId, String item, int qty) {
         Avatar a = avatars.get(playerId);
         return a == null ? 0 : a.put(item, qty, capacity());
+    }
+
+    // ---------- permissões ----------
+
+    /** Se o jogador pode remover e configurar a construção: é dele, não tem dono ou o dono autorizou. */
+    public boolean mayEdit(long playerId, Building b) {
+        if (b.owner() == null || b.owner() == playerId) return true;
+        Avatar owner = avatars.get(b.owner());
+        return owner != null && (owner.open || owner.trusted.contains(playerId));
+    }
+
+    /** Autoriza (ou deixa de autorizar) outro jogador deste mundo. Falso se um dos dois não existe. */
+    public boolean trust(long playerId, long other, boolean on) {
+        Avatar a = avatars.get(playerId);
+        if (a == null || playerId == other || !avatars.containsKey(other)) return false;
+        if (on ? a.trusted.add(other) : a.trusted.remove(other)) peopleVersion++;
+        return true;
+    }
+
+    /** Autoriza todos os jogadores, inclusive os que ainda vão entrar; desligado, volta a valer a lista. */
+    public boolean trustAll(long playerId, boolean on) {
+        Avatar a = avatars.get(playerId);
+        if (a == null) return false;
+        if (a.open != on) peopleVersion++;
+        a.open = on;
+        return true;
+    }
+
+    /** Todos os jogadores deste mundo, com as permissões que deram. */
+    public List<Person> people() {
+        return avatars.values().stream().map(a -> new Person(a.playerId, a.name, a.trusted, a.open)).toList();
+    }
+
+    /** Muda quando {@link #people()} muda. */
+    public long peopleVersion() {
+        return peopleVersion;
     }
 
     // ---------- regras usadas pela construção ----------
@@ -366,12 +405,18 @@ public final class Avatars {
         for (AvatarState s : states) {
             Avatar a = new Avatar(s.playerId(), s.name(), s.x(), s.y());
             s.backpack().forEach((k, v) -> { if (v > 0 && world.data().materials().containsKey(k)) a.backpack.put(k, v); });
+            a.trusted.addAll(s.trusted());
+            a.open = s.open();
             avatars.put(a.playerId, a);
         }
+        peopleVersion++;
         online.forEach((id, old) -> {
             Avatar a = avatars.computeIfAbsent(id, k -> {
                 double[] p = spawnPoint();
-                return new Avatar(k, old.name, p[0], p[1]);
+                Avatar fresh = new Avatar(k, old.name, p[0], p[1]);
+                fresh.trusted.addAll(old.trusted);
+                fresh.open = old.open;
+                return fresh;
             });
             a.sessions = old.sessions;
             a.version = old.version + 1;

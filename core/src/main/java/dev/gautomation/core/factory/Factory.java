@@ -148,7 +148,8 @@ public final class Factory {
         EXTRACTOR("Extratoras escolhem a receita pela jazida"),
         NOT_ALLOWED("Essa máquina não executa essa receita"),
         NOT_A_FILTER("Essa construção não tem filtro"),
-        NOT_SOLID("O filtro só aceita itens sólidos");
+        NOT_SOLID("O filtro só aceita itens sólidos"),
+        NOT_OWNER("Essa construção é de outro jogador, que não deu permissão a você");
 
         private final String message;
 

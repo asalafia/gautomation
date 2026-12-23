@@ -175,4 +175,55 @@ class BuildingSocketTest {
         send("{\"type\":\"setRecipe\",\"reqId\":9,\"id\":" + ids[0] + ",\"recipe\":\"engrenagem\"}");
         assertEquals("EXTRACTOR", next("rejected").path("reason").asString());
     }
+
+    /** Outro jogador, sem ser administrador, com a própria caixa de mensagens. */
+    private WebSocketSession other(String name, BlockingQueue<JsonNode> box) throws Exception {
+        return TestAccounts.connect(port, TestAccounts.login(port, name), new TextWebSocketHandler() {
+            @Override
+            protected void handleTextMessage(WebSocketSession s, TextMessage m) {
+                box.add(json.readTree(m.getPayload()));
+            }
+        });
+    }
+
+    private static JsonNode await(BlockingQueue<JsonNode> box, java.util.function.Predicate<JsonNode> want) throws Exception {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < end) {
+            JsonNode m = box.poll(100, TimeUnit.MILLISECONDS);
+            if (m != null && want.test(m)) return m;
+        }
+        throw new AssertionError("mensagem esperada não chegou em 5 s");
+    }
+
+    @Test
+    void othersNeedPermissionToRemove() throws Exception {
+        BlockingQueue<JsonNode> box = new LinkedBlockingQueue<>();
+        WebSocketSession guest = other("visitante", box);
+        try {
+            long guestId = await(box, m -> m.path("type").asString().equals("people")).path("me").asLong();
+            int[] p = freeSpot();
+            send("{\"type\":\"place\",\"reqId\":1,\"machine\":\"fornalha\",\"x\":" + p[0] + ",\"y\":" + p[1] + "}");
+            JsonNode placed = next("placed").path("building");
+            assertTrue(placed.path("owner").asLong() > 0);
+
+            String remove = "{\"type\":\"remove\",\"reqId\":2,\"x\":" + p[0] + ",\"y\":" + p[1] + "}";
+            guest.sendMessage(new TextMessage(remove));
+            assertEquals("NOT_OWNER", await(box, m -> m.path("type").asString().equals("rejected")).path("reason").asString());
+            guest.sendMessage(new TextMessage("{\"type\":\"setRecipe\",\"reqId\":3,\"id\":" + placed.path("id").asLong() + ",\"recipe\":null}"));
+            assertEquals("NOT_OWNER", await(box, m -> m.path("type").asString().equals("rejected")).path("reason").asString());
+
+            send("{\"type\":\"trust\",\"reqId\":4,\"player\":" + guestId + ",\"on\":true}");
+            JsonNode people = await(box, m -> m.path("type").asString().equals("people")
+                    && m.path("list").valueStream().anyMatch(x -> x.path("allowsMe").asBoolean()));
+            assertEquals(guestId, people.path("me").asLong());
+            guest.sendMessage(new TextMessage(remove));
+            assertEquals(placed.path("id").asLong(),
+                    await(box, m -> m.path("type").asString().equals("removed")).path("building").path("id").asLong());
+
+            send("{\"type\":\"trust\",\"reqId\":5,\"player\":999999,\"on\":true}");
+            assertEquals("UNKNOWN_PLAYER", next("rejected").path("reason").asString());
+        } finally {
+            guest.close();
+        }
+    }
 }

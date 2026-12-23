@@ -372,4 +372,71 @@ class AvatarTest {
         assertTrue(ancient.map().frozen().contains(dev.gautomation.core.player.Exploration.key(28, 28)),
                 "sem névoa no save: vale o entorno das construções");
     }
+
+    static final long BIA = 2;
+
+    /** Uma fornalha da Ana ao alcance da Bia, no sandbox. */
+    private static Building anasFurnace(World w) {
+        w.setUnlockAll(true);
+        w.join(BIA, "Bia");
+        for (int y = 5; y < 60; y++) {
+            for (int x = 5; x < 60; x++) {
+                var r = w.place(ANA, "fornalha", x, y, 0);
+                if (r.isOk()) return r.building();
+            }
+        }
+        throw new AssertionError("sem lugar");
+    }
+
+    @Test
+    void onlyTheOwnerOrTheTrustedMayRemoveAndConfigure() {
+        World w = fresh();
+        Building b = anasFurnace(w);
+        assertEquals(ANA, b.owner());
+        String recipe = w.inspect(b.id()).recipeOptions().getFirst();
+        var denied = dev.gautomation.core.factory.Factory.RecipeProblem.NOT_OWNER;
+        assertEquals(Rejection.NOT_OWNER, w.remove(BIA, b.x(), b.y()).rejection());
+        assertEquals(denied, w.setRecipe(BIA, false, b.id(), recipe));
+        assertEquals(denied, w.setFilter(BIA, false, b.id(), null));
+        assertNull(w.inspect(b.id()).recipe());
+        assertNull(w.setRecipe(BIA, true, b.id(), recipe), "administradores podem");
+
+        // a permissão vale só num sentido, e pode ser retirada
+        assertTrue(w.avatars().trust(ANA, BIA, true));
+        assertNull(w.setRecipe(BIA, false, b.id(), null));
+        assertTrue(w.avatars().trust(ANA, BIA, false));
+        assertEquals(denied, w.setRecipe(BIA, false, b.id(), recipe));
+        assertFalse(w.avatars().trust(ANA, 99, true), "jogador que não existe");
+        assertFalse(w.avatars().trust(ANA, ANA, true));
+
+        assertTrue(w.avatars().trustAll(ANA, true));
+        assertTrue(w.remove(BIA, b.x(), b.y()).isOk());
+    }
+
+    @Test
+    void ownersAndPermissionsAreSaved() {
+        World w = fresh();
+        Building b = anasFurnace(w);
+        w.avatars().trust(ANA, BIA, true);
+        World copy = new World(DATA, w.snapshot());
+        assertEquals(ANA, copy.buildings().get(b.id()).owner());
+        assertTrue(copy.avatars().mayEdit(BIA, b));
+        assertFalse(copy.avatars().mayEdit(3, b));
+        copy.avatars().trust(ANA, BIA, false);
+        copy.avatars().trustAll(ANA, true);
+        assertTrue(new World(DATA, copy.snapshot()).avatars().mayEdit(3, b));
+    }
+
+    @Test
+    void buildingsWithoutOwnerBelongToEveryone() {
+        World w = fresh();
+        Building b = anasFurnace(w);
+        WorldState s = w.snapshot();
+        World old = new World(DATA, new WorldState(10, s.tick(), s.seed(),
+                List.of(new Building(b.id(), b.machine(), b.x(), b.y(), 0)), s.nextBuildingId(), s.states(), s.research(),
+                s.avatars(), s.explored(), s.goals(), List.of(7L)));
+        assertEquals(java.util.Set.of(7L), old.map().frozen(), "a conversão mantém os chunks congelados");
+        old.setUnlockAll(true);
+        assertTrue(old.remove(BIA, b.x(), b.y()).isOk());
+    }
 }

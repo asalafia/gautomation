@@ -29,7 +29,7 @@ const KIND_COLOR = { producao: "#c98a3a", fluidos: "#3a8fc9", quimica: "#9a5cc9"
 const game = {
   machines: {},          // id → máquina (dos dados)
   extractable: {},       // máquina → Set de recursos que ela extrai (vazio = não é extratora)
-  buildings: new Map(),  // id → {id, machine, x, y, rotation}
+  buildings: new Map(),  // id → {id, machine, x, y, rotation, owner}
   occupied: new Map(),   // "x,y" → id
   seqById: new Map(),    // id → seq da última mudança vista; dados mais velhos que isso são ignorados
   loadedChunks: new Set(),  // chunks cujas construções já vieram do servidor
@@ -57,6 +57,8 @@ const game = {
   goals: { level: 1, completed: [], current: null, delivered: {} },
   // alta tensão do mundo todo, da mensagem "powerLines": nodes [[x, y, alcance, microondas]], lines [[x0, y0, x1, y1, microondas]]
   powerLines: { nodes: [], lines: [] },
+  // jogadores do mundo e permissões, da mensagem "people": me = id do jogador, list [{id, name, trusted, allowsMe}]
+  people: { me: null, open: false, list: [] },
   // o próprio personagem, como veio na última mensagem "me": {x, y, backpack, carried, capacity, collecting, progress, nearCore}
   me: null,
   avatars: [],           // personagens online na região vista: {name, x, y, collecting}
@@ -425,8 +427,48 @@ function renderInspect(msg) {
       html += `<div class="row muted">Esta construção ainda não funciona (tubos, tanques e pesquisa vêm depois).</div>`;
     }
   }
+  const b = game.buildings.get(msg.id);
+  const allowed = canEdit(b);
+  if (b) {
+    html += `<div class="row muted">Dono: ${escapeHtml(ownerName(b))}` +
+        `${allowed ? "" : " · você não tem permissão para configurar nem remover"}</div>`;
+  }
   body.innerHTML = html;
+  for (const sel of recipeBox.querySelectorAll("select")) sel.disabled = !allowed;
 }
+
+// ---------- dono e permissões ----------
+function ownerName(b) {
+  if (b.owner == null) return "de todos";
+  if (b.owner === game.people.me) return "você";
+  const p = game.people.list.find(p => p.id === b.owner);
+  return p ? p.name : "jogador fora deste mundo";
+}
+
+/** Se o jogador pode remover e configurar a construção (o servidor confere de novo). */
+function canEdit(b) {
+  if (!b || b.owner == null || b.owner === game.people.me || (game.player && game.player.admin)) return true;
+  const p = game.people.list.find(p => p.id === b.owner);
+  return !!p && p.allowsMe;
+}
+
+function renderPeople() {
+  const { open, list } = game.people;
+  const box = (id, on, label, disabled) => `<label><input type="checkbox" data-person="${id}" ${on ? "checked" : ""} ` +
+      `${disabled ? "disabled" : ""}> <span>${label}</span></label>`;
+  document.getElementById("people").innerHTML =
+      `<div class="muted">Quem pode remover e configurar as suas construções:</div>` +
+      box("all", open, "Todos os jogadores", false) +
+      list.map(p => box(p.id, open || p.trusted, escapeHtml(p.name) +
+          (p.allowsMe ? ' <span class="muted">· você pode mexer nas construções de lá</span>' : ""), open)).join("") +
+      (list.length ? "" : `<div class="muted">Ninguém mais entrou neste mundo ainda.</div>`);
+}
+
+document.getElementById("btnPeople").onclick = () => document.getElementById("people").classList.toggle("hidden");
+document.getElementById("people").addEventListener("change", e => {
+  const id = e.target.dataset.person;
+  if (id) sendCommand({ type: "trust", on: e.target.checked, ...(id === "all" ? {} : { player: +id }) });
+});
 
 /** kJ em texto: 850 kJ, 4,2 MJ. */
 function energyText(kj) {
@@ -1452,6 +1494,8 @@ function drawCursor() {
   if (game.tool === "remove") {
     hint.textContent = "Remover: clique numa construção perto do personagem (o custo volta para a mochila)";
     const id = game.occupied.get(key(tx, ty));
+    const b = id === undefined ? null : game.buildings.get(id);
+    if (b && !canEdit(b)) hint.textContent = `Remover: é de ${ownerName(b)}, que não deu permissão a você`;
     if (id !== undefined) drawBuilding(game.buildings.get(id), s, 0.5, "#e86a5a");
     return;
   }
@@ -1910,6 +1954,7 @@ function connect() {
       document.getElementById("onlineNames").textContent = `(${msg.names.join(", ")})`;
       return;
     }
+    if (msg.type === "people") { game.people = msg; renderPeople(); return; }
     if (msg.type === "welcome" && msg.player) setPlayer(msg.player);
     if (msg.type === "welcome" && msg.ticksPerSecond) game.tps = msg.ticksPerSecond;
     if (msg.type === "welcome" || msg.type === "tick") {
