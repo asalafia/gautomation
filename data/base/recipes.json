@@ -7,6 +7,7 @@
   { "id": "minerar_ferro", "name": "Minerar Ferro", "category": "mineracao", "time": 1, "resource": "jazida_ferro", "outputs": { "minerio_ferro": 1 } },
   { "id": "minerar_cobre", "name": "Minerar Cobre", "category": "mineracao", "time": 1, "resource": "jazida_cobre", "outputs": { "minerio_cobre": 1 } },
   { "id": "minerar_carvao", "name": "Minerar Carvão", "category": "mineracao", "time": 1, "resource": "jazida_carvao", "outputs": { "carvao": 1 } },
+  { "id": "serrar_madeira", "name": "Serrar Madeira", "category": "corte", "time": 2, "resource": "floresta", "outputs": { "madeira": 1 } },
   { "id": "bombear_agua", "name": "Bombear Água", "category": "bombeamento", "time": 1, "resource": "poco_agua", "outputs": { "agua": 20 } },
   { "id": "extrair_petroleo", "name": "Extrair Petróleo", "category": "extracao_fluidos", "time": 1, "resource": "jazida_petroleo", "outputs": { "petroleo": 10 } },
   { "id": "extrair_gas", "name": "Extrair Gás Bruto", "category": "extracao_fluidos", "time": 1, "resource": "jazida_gas", "outputs": { "gas_bruto": 10 } },

@@ -5,6 +5,7 @@
   { "id": "mineradora_2", "name": "Mineradora II", "kind": "producao", "tier": 3, "categories": ["mineracao", "mineracao_pesada"], "speed": 2.0, "width": 2, "height": 2, "power": 180, "cost": { "engrenagem": 10, "placa_ferro": 20 } },
   { "id": "mineradora_3", "name": "Mineradora III", "kind": "producao", "tier": 5, "categories": ["mineracao", "mineracao_pesada"], "speed": 3.0, "width": 2, "height": 2, "power": 300, "cost": { "processador": 5, "engrenagem": 20 } },
   { "id": "fornalha", "name": "Fornalha", "kind": "producao", "tier": 1, "categories": ["fundicao"], "width": 2, "height": 2, "cost": { "minerio_ferro": 5, "madeira": 5 } },
+  { "id": "serraria", "name": "Serraria", "kind": "producao", "tier": 2, "categories": ["corte"], "width": 2, "height": 2, "cost": { "placa_ferro": 10, "madeira": 5 }, "fuel": { "carvao": 20, "madeira": 8 } },
   { "id": "trefiladora", "name": "Trefiladora", "kind": "producao", "tier": 2, "categories": ["trefilacao"], "width": 2, "height": 2, "cost": { "placa_ferro": 15, "madeira": 5 }, "fuel": { "carvao": 20, "madeira": 8 } },
   { "id": "montadora_1", "name": "Montadora I", "kind": "producao", "tier": 3, "categories": ["montagem"], "width": 3, "height": 3, "power": 150, "cost": { "placa_ferro": 30, "placa_cobre": 10 } },
   { "id": "montadora_2", "name": "Montadora II", "kind": "producao", "tier": 4, "categories": ["montagem", "montagem_avancada"], "speed": 1.5, "width": 3, "height": 3, "power": 300, "cost": { "circuito": 20, "polimero": 10, "engrenagem": 10 } },

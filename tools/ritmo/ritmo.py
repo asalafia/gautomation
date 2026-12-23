@@ -126,6 +126,8 @@ class Jogo:
             # o fio vem da trefiladora até haver uma montadora de fio
             if rid == ("trefilar_cobre" if self.capacidade("fio_cobre", False) else "fio_cobre"):
                 continue
+            if all(o in self.mao for o in r["outputs"]) and not self.liberada("recipes", rid):
+                continue   # ainda só à mão
             n = max((dem[o] - est.get(o, 0)) / q for o, q in r["outputs"].items())
             if n > 1e-9:
                 ciclos[rid] = n
@@ -275,6 +277,12 @@ class Jogo:
                     return ("ger", None, g)
         return (tipo, rid, mid)
 
+    def preferencia(self, t):
+        """Ordem das pesquisas: primeiro as que automatizam uma extração, depois as mais baratas."""
+        extrai = any("resource" in self.d["recipes"][r] for r in self.T[t].get("unlocks", {}).get("recipes", []))
+        ciclos, falta = self.precisa(self.T[t]["cost"])
+        return not extrai, sum(ciclos.values()) + sum(falta.values()), t
+
     def jogar(self):
         for tier in range(1, 6):
             t0, n0 = self.t, sum(self.maq.values()) + sum(self.ger.values())
@@ -283,7 +291,7 @@ class Jogo:
             while pend or meta["id"] not in self.metas:
                 disp = [i for i in pend if set(self.T[i].get("requires", [])) <= self.feitas and self.possivel(self.T[i]["cost"])]
                 if disp:
-                    alvo = min(disp, key=lambda i: (sum(self.precisa(self.T[i]["cost"])[0].values()), i))
+                    alvo = min(disp, key=self.preferencia)
                     pede = self.T[alvo]["cost"]
                 elif not pend:
                     alvo, pede = meta["id"], meta["deliver"]

@@ -212,4 +212,20 @@ class FactoryTest {
         assertEquals(w.snapshot().states(), other.snapshot().states());
         assertTrue(((Storage) other.factory().entity(b.getLast().id())).total() > 0);
     }
+
+    @Test
+    void sawmillCutsWoodOnForestsOnly() {
+        World w = newWorld();
+        w.setUnlockAll(true);
+        Building saw = null;
+        for (int y = -64; y <= 64 && saw == null; y++) {
+            for (int x = -64; x <= 64 && saw == null; x++) saw = w.place("serraria", x, y, 0).building();
+        }
+        assertNotNull(saw, "há floresta perto do Núcleo");
+        assertEquals(java.util.Set.of("floresta"), w.buildings().extractableBy("serraria"));
+        run(w, 30);
+        var view = w.inspect(saw.id());
+        assertEquals("serrar_madeira", view.recipe());
+        assertTrue(view.outputs().get("madeira") >= 5, "madeira: " + view.outputs());
+    }
 }

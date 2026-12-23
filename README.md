@@ -248,6 +248,7 @@ Cada jogador tem um personagem (`core/.../player/`), que nasce ao lado do Núcle
   ela é entregue ao estoque comum (botão ou E) e dá para pegar itens do estoque. O painel de inspeção pega os
   produtos de uma máquina ou o conteúdo de um baú para a mochila.
 - **Construir, remover, abastecer, pegar:** só a até 10 tiles do personagem; o custo sai da mochila.
+- **Serraria** (tier 2): extratora 2x2 que corta 1 madeira a cada 2 s sobre uma floresta. Queima carvão ou madeira.
 - **Combustível:** a mineradora queima carvão (20 s cada) ou madeira (8 s), com `fuel` em `machines.json`. Sem
   combustível fica "Sem combustível". Ele chega pelas mãos do personagem ("Abastecer" na inspeção) ou por esteira.
   No sandbox as máquinas não precisam de combustível.
@@ -323,11 +324,11 @@ por máquina (`PERFIS`, no início do arquivo, são suposições). Serve para co
 
 | Perfil | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Tier 5 | Total |
 |---|---|---|---|---|---|---|
-| Experiente | 0h20 | 0h22 | 0h42 | 0h44 | 1h04 | 3h14 |
-| Iniciante | 1h04 | 0h35 | 1h35 | 1h50 | 2h02 | 7h08 |
+| Experiente | 0h19 | 0h22 | 0h42 | 0h44 | 1h04 | 3h13 |
+| Iniciante | 1h03 | 0h42 | 1h42 | 1h49 | 1h52 | 7h11 |
 
 Ao ajustar: pesquisas que liberam máquinas custam menos que as melhorias e as metas do mesmo tier, que são o motivo para ampliar
-a fábrica. A madeira só se coleta à mão, então aumentar o custo dela vira tempo de clique.
+a fábrica. Até a pesquisa Serraria (tier 2) a madeira só se coleta à mão, então aumentar o custo dela vira tempo de clique.
 
 ## Testes de tela
 
