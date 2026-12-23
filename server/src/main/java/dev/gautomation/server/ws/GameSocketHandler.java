@@ -60,7 +60,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>metas: {@code {type:"deliverGoal", reqId}} passa do estoque do Núcleo para a meta em andamento. O servidor
  *       manda {@code goals} (nível, cumpridas, atual, entregue) ao conectar e quando muda, e {@code goalReached}
  *       ({@code goal}, {@code level}) a todos ao cumprir.</li>
- *   <li>alta tensão: {@code powerLines} ({@code nodes: [[x, y, alcance]]}, {@code lines: [[x0, y0, x1, y1]]}, centros
+ *   <li>alta tensão: {@code powerLines} ({@code nodes: [[x, y, alcance, microondas]]}, {@code lines: [[x0, y0, x1, y1, microondas]]}, centros
  *       em tiles) ao conectar e quando muda, do mundo todo: as torres ficam longe demais para caber numa visão.</li>
  *   <li>personagem: {@code {type:"move", dx, dy}} (direção, -1 a 1; 0, 0 para), {@code {type:"collect", reqId, x, y}}
  *       (começa a coletar à mão; continua até {@code {type:"stopCollect"}}), {@code {type:"deposit", reqId}} (mochila →
@@ -454,8 +454,8 @@ public class GameSocketHandler extends TextWebSocketHandler {
 
     private static Map<String, Object> linesMessage(PowerLines p) {
         return Map.of("type", "powerLines",
-                "nodes", p.nodes().stream().map(n -> List.of(n.x(), n.y(), n.wire())).toList(),
-                "lines", p.lines().stream().map(l -> List.of(l.x0(), l.y0(), l.x1(), l.y1())).toList());
+                "nodes", p.nodes().stream().map(n -> List.of(n.x(), n.y(), n.wire(), n.microwave())).toList(),
+                "lines", p.lines().stream().map(l -> List.of(l.x0(), l.y0(), l.x1(), l.y1(), l.microwave())).toList());
     }
 
     /** Na thread do tick: manda as linhas de alta tensão a todos se mudaram desde o último envio. */

@@ -12,6 +12,7 @@ import dev.gautomation.core.model.GameData;
 import dev.gautomation.core.model.Machine;
 import dev.gautomation.core.model.Recipe;
 import dev.gautomation.core.player.AvatarProblem;
+import dev.gautomation.core.player.AvatarState;
 import dev.gautomation.core.player.AvatarView;
 import dev.gautomation.core.player.Avatars;
 import dev.gautomation.core.player.Exploration;
@@ -24,6 +25,7 @@ import dev.gautomation.core.world.WorldMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
@@ -371,13 +373,31 @@ public final class World {
     /** Cópia do estado atual. Chame na thread do tick (ou com o loop parado) para ter um estado consistente. */
     public WorldState snapshot() {
         return new WorldState(WorldState.CURRENT_FORMAT, tick, map.seed(), List.copyOf(buildings.all()), buildings.nextId(),
-                factory.save(), research.save(), avatars.save(), exploration.save(), goals.save());
+                factory.save(), research.save(), avatars.save(), exploration.save(), goals.save(),
+                List.copyOf(map.frozen()));
     }
 
     /** Substitui o estado atual, convertendo formatos antigos. Mesma regra de thread de {@link #snapshot()}. */
     public void restore(WorldState state) {
         WorldState s = WorldState.upgrade(state);
-        if (map == null || map.seed() != s.seed()) map = new WorldMap(data, s.seed());
+        exploration.clear();
+        if (s.explored() != null) {
+            exploration.addAll(s.explored());
+        } else {
+            // mundo novo ou save antigo: o entorno do Núcleo e de cada construção já está explorado
+            exploration.reveal(0, 0, Exploration.RADIUS);
+            exploration.reveal(-1, -1, Exploration.RADIUS);
+            for (Building b : s.buildings()) {
+                exploration.reveal(Math.floorDiv(b.x(), Chunk.SIZE), Math.floorDiv(b.y(), Chunk.SIZE), 1);
+            }
+        }
+        for (AvatarState a : s.avatars()) {
+            exploration.reveal(Math.floorDiv((int) Math.floor(a.x()), Chunk.SIZE),
+                    Math.floorDiv((int) Math.floor(a.y()), Chunk.SIZE), Exploration.RADIUS);
+        }
+        // o mapa que os jogadores já conhecem não ganha jazidas novas debaixo das fábricas
+        Set<Long> frozen = Set.copyOf(WorldState.predatesExtraResources(state) ? exploration.save() : s.frozen());
+        if (map == null || map.seed() != s.seed() || !map.frozen().equals(frozen)) map = new WorldMap(data, s.seed(), frozen);
         buildings = Buildings.restore(data, s.buildings(), s.nextBuildingId(),
                 msg -> LOG.log(System.Logger.Level.WARNING, msg));
         research = new Research(data, s.research());
@@ -386,17 +406,6 @@ public final class World {
         factory = new Factory(data, buildings, map, research);
         factory.load(s.states());
         avatars.load(s.avatars());
-        exploration.clear();
-        if (s.explored() != null) {
-            exploration.addAll(s.explored());
-        } else {
-            // mundo novo ou save antigo: o entorno do Núcleo e de cada construção já está explorado
-            exploration.reveal(0, 0, Exploration.RADIUS);
-            exploration.reveal(-1, -1, Exploration.RADIUS);
-            for (Building b : buildings.all()) {
-                exploration.reveal(Math.floorDiv(b.x(), Chunk.SIZE), Math.floorDiv(b.y(), Chunk.SIZE), 1);
-            }
-        }
         for (AvatarView v : avatars.views()) {
             exploration.reveal(Math.floorDiv((int) Math.floor(v.x()), Chunk.SIZE),
                     Math.floorDiv((int) Math.floor(v.y()), Chunk.SIZE), Exploration.RADIUS);

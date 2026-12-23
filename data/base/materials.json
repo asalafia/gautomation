@@ -24,6 +24,10 @@
   { "id": "polimero", "name": "Polímero", "tier": 4, "state": "solido" },
   { "id": "processador", "name": "Processador", "tier": 4, "state": "solido" },
   { "id": "combustivel_refinado", "name": "Combustível Refinado", "tier": 4, "state": "liquido", "color": "#e8a440" },
+  { "id": "minerio_uranio", "name": "Minério de Urânio", "tier": 4, "state": "solido" },
+  { "id": "uranio_enriquecido", "name": "Urânio Enriquecido", "tier": 4, "state": "solido", "color": "#b6ff5c" },
+  { "id": "combustivel_nuclear", "name": "Combustível Nuclear", "tier": 4, "state": "solido", "color": "#4fe0a0" },
+  { "id": "combustivel_usado", "name": "Combustível Usado", "tier": 4, "state": "solido", "color": "#6e7a4a" },
   { "id": "gas_leve", "name": "Gás Leve", "tier": 4, "state": "gas", "color": "#c4e8c4" },
 
   { "id": "material_quantico", "name": "Material Quântico", "tier": 5, "state": "solido" },

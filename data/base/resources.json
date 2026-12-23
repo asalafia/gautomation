@@ -5,5 +5,6 @@
   { "id": "floresta", "name": "Floresta", "material": "madeira", "rarity": 1.0, "minDistance": 0, "color": "#1d6b2c" },
   { "id": "poco_agua", "name": "Poço de Água", "material": "agua", "rarity": 0.7, "minDistance": 0, "color": "#3d8be0" },
   { "id": "jazida_petroleo", "name": "Jazida de Petróleo", "material": "petroleo", "rarity": 0.3, "minDistance": 3, "color": "#a05cc8" },
-  { "id": "jazida_gas", "name": "Jazida de Gás Natural", "material": "gas_bruto", "rarity": 0.3, "minDistance": 3, "color": "#e3d35a" }
+  { "id": "jazida_gas", "name": "Jazida de Gás Natural", "material": "gas_bruto", "rarity": 0.3, "minDistance": 3, "color": "#e3d35a" },
+  { "id": "jazida_uranio", "name": "Jazida de Urânio", "material": "minerio_uranio", "minDistance": 6, "chance": 0.1, "color": "#7fdc4a" }
 ]

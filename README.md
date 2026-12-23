@@ -46,6 +46,9 @@ Infinito, gerado por chunks de 32x32 tiles a partir de uma seed (`core/.../world
   `minDistance` até a distância do chunk. A riqueza (multiplicador de extração) cresce com a distância.
 - Sólidos formam manchas; líquidos e gases formam poços de 1 a 3 tiles.
 - API: `GET /api/map` (seed, terrenos) e `GET /api/map/chunks?cx0=&cy0=&cx1=&cy1=` (até 16x16 chunks).
+- Um recurso com `chance` em `resources.json` (o urânio) é sorteado à parte, por chunk, em vez de concorrer por `rarity`:
+  acrescentá-lo não move as outras jazidas. Em mundos de antes do formato 10, os chunks já explorados ficam
+  congelados (`frozen` no save) e não o recebem; ele aparece no que ainda não foi explorado.
 - No navegador: `?x=&y=&zoom=` na URL define a posição inicial da câmera.
 
 ## Construção
@@ -139,6 +142,15 @@ No tier 4, o **Gerador a Combustível** (pesquisa Gerador a Combustível, depois
 Turbina a Gás): 2x2, gera 3000 kW e queima 1 de combustível refinado por segundo a plena carga. É o
 mais forte por tile; o combustível é disputado com o plasma e a fusão.
 
+Também no tier 4, a **Usina Nuclear** (pesquisa Energia Nuclear, depois de Processadores, Extração III e Alta
+Tensão): 4x4, gera 12 MW.
+- **Urânio:** jazidas a partir de 6 chunks do Núcleo, extraídas pelas Mineradoras II e III. A **Centrífuga** enriquece o
+  minério com ácido sulfúrico, e a Montadora II faz o Combustível Nuclear. Cada unidade dá 4 minutos a plena carga.
+- **Água** (`coolant`): 40 por segundo a plena carga, na proporção do uso, de tubos encostados em qualquer lado. Sem
+  água a usina só para; não há acidentes.
+- **Combustível usado** (`waste`): cada unidade queimada deixa uma, que sai pela frente (seta) ou pela mochila. Com 10
+  guardadas a usina para. A Centrífuga reprocessa 4 em 1 Urânio Enriquecido.
+
 No tier 5, a **Usina de Fusão** (pesquisa Usina de Fusão, depois de Núcleo de Fusão): 4x4, gera
 30 MW e queima Núcleos de Fusão, que chegam por esteira ou pela mochila. Cada núcleo dá 5 minutos a
 plena carga. O Reator de Fusão continua sendo quem fabrica os núcleos (e consome 3 MW para isso).
@@ -161,6 +173,9 @@ plena carga. O Reator de Fusão continua sendo quem fabrica os núcleos (e conso
   A subestação (3x3) é a única ponte: um poste na área dela (3 tiles em volta) liga a rede dele à linha, trocando
   até os 5 MW dos fios, e geradores ou máquinas na área dela ligam direto na linha, sem esse limite. É assim que
   se aproveitam os 30 MW da Usina de Fusão.
+- **Micro-ondas** (pesquisa Transmissão por Micro-ondas, tier 5): **estações** (`microwave`) se ligam entre si, sem fio,
+  a até 1200 tiles e entregam até 1 GW. 15% da energia se perde no caminho (`loss`). Cada estação leva a linha da
+  subestação que a tem na área, e a linha continua limitada a 100 MW. Só entram depois da energia da própria linha.
 - **Troca pela linha:** cada rede usa primeiro os próprios geradores; a sobra cobre a falta das outras, depois
   entram os acumuladores, e por fim o que ainda sobra carrega os acumuladores. O servidor manda os cabos
   (`powerLines`) do mundo todo, porque as pontas costumam ficar fora da tela.
@@ -276,7 +291,7 @@ O estado vai como JSON (`WorldState`, com `formatVersion`): ao mudar o formato, 
 
 ## Testes de tela
 
-`python tools/uitest/energia.py`, `python tools/uitest/logistica.py`, `python tools/uitest/transmissao.py` e `python tools/uitest/metas.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e
+`python tools/uitest/energia.py`, `python tools/uitest/logistica.py`, `python tools/uitest/transmissao.py`, `python tools/uitest/nuclear.py` e `python tools/uitest/metas.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e
 banco temporários, confere a tela e tira capturas. Detalhes em `tools/uitest/README.md`.
 
 ## Adicionar conteúdo

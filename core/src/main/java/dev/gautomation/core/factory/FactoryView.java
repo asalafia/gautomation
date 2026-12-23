@@ -37,12 +37,16 @@ public record FactoryView(long tick, List<MachineView> machines, List<BeltView> 
      * @param locals       linha: redes de postes ligadas a ela
      * @param belts        esteiras que a rede pode acelerar
      * @param beltKw       kW que elas estão usando, da sobra dos geradores
+     * @param microwave    se é um enlace de micro-ondas; {@code locals} são as linhas ligadas a ele
+     * @param wireless     linha: kW recebidos por micro-ondas (negativo = enviados)
+     * @param loss         enlace: fração perdida no caminho
      */
     public record PowerInfo(double machineKw, boolean connected, double satisfaction, double load, double capacity,
                             double demand, double supplied, int poles, int consumers, int generators,
                             double reserve, double charging, double stored, double storage, int accumulators,
                             double flow, double limit, boolean highVoltage, boolean linked, double transfer,
-                            int locals, int belts, double beltKw) {}
+                            int locals, int belts, double beltKw, boolean microwave,
+                            double wireless, double loss) {}
 
     /** Tubo ou tanque. @param fill fração ocupada da rede dele (0..1); fluid null se vazia */
     public record PipeView(long id, String fluid, double fill) {}

@@ -122,7 +122,7 @@ public final class Factory {
         if ("pump".equals(role) || "valve".equals(role)) return new FluidMover(this, b, m);
         if ("lab".equals(role)) return new Lab(this, b, m);
         if ("generator".equals(role)) return new Generator(this, b, m);
-        if (m.isPole() || m.isHighVoltage()) return new Pole(this, b, m);
+        if (m.isPole() || m.isHighVoltage() || m.isMicrowave()) return new Pole(this, b, m);
         if ("accumulator".equals(role)) return new Accumulator(this, b, m);
         if (role == null && !m.categories().isEmpty()) return new Producer(this, b, m);
         return null;
@@ -222,7 +222,7 @@ public final class Factory {
                     burns ? Math.round(p.fuelSeconds() * 10) / 10.0 : 0, powerInfo(e));
         }
         if (e instanceof Generator g) {
-            return new FactoryView.Inspect(id, m.id(), "generator", g.status(), null, List.of(), Map.of(), Map.of(),
+            return new FactoryView.Inspect(id, m.id(), "generator", g.status(), null, List.of(), g.coolant(), Map.copyOf(g.waste()),
                     g.load(), 0, List.of(), Generator.FLUID_CAP, g.fluid(), Math.round(g.fluidStock() * 10) / 10.0, 0, 0,
                     List.copyOf(m.fuel().keySet()), Map.copyOf(g.fuel()), Math.round(g.fuelSeconds() * 10) / 10.0,
                     powerInfo(e));
@@ -280,13 +280,13 @@ public final class Factory {
         double load = e instanceof Generator g ? g.load() : 0;
         double flow = e instanceof Accumulator a ? a.flow() : 0;
         if (n == null) return new FactoryView.PowerInfo(kw, false, 0, load, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, false, false, 0, 0, 0, 0);
+                0, false, false, 0, 0, 0, 0, false, 0, 0);
         return new FactoryView.PowerInfo(kw, true, round(n.satisfaction), round(load), round(n.offered), round(n.demand),
                 round(n.supplied), n.poles.size(), n.consumers.size(), n.generators.size(), round(n.reserve),
                 round(n.charging), Math.round(n.stored()), n.storage(), n.accumulators.size(), round(flow),
                 n.limit == Double.MAX_VALUE ? 0 : n.limit, n.highVoltage, n.line != null,
-                round(n.highVoltage ? n.transferred : n.imported), n.locals.size(),
-                n.belts, round(n.beltKw));
+                round(n.highVoltage || n.microwave ? n.transferred : n.imported), n.locals.size(),
+                n.belts, round(n.beltKw), n.microwave, round(n.wireless), n.microwave ? n.loss : 0);
     }
 
     private static double round(double v) {
@@ -314,7 +314,10 @@ public final class Factory {
             case Storage s -> s.contents().forEach(add);
             case Belt b -> b.items().forEach(i -> add.accept(i.item(), 1));
             case Splitter s -> s.buffered().forEach(i -> add.accept(i, 1));
-            case Generator g -> g.fuel().forEach(add);
+            case Generator g -> {
+                g.fuel().forEach(add);
+                g.waste().forEach(add);
+            }
             case null -> { }
             default -> { }
         }
@@ -354,6 +357,7 @@ public final class Factory {
         java.util.Map<String, Integer> from;
         if (e instanceof Producer p) from = p.outputs();
         else if (e instanceof Storage s) from = s.contents();
+        else if (e instanceof Generator g && !g.machine.waste().isEmpty()) from = g.waste();
         else return -1;
         int moved = 0;
         for (var it = from.entrySet().iterator(); it.hasNext() && moved < limit; ) {

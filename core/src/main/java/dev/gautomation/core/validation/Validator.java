@@ -113,14 +113,29 @@ public final class Validator {
                     }
                 });
                 positive("máquina", m.id(), m.cost());
+                m.waste().forEach((x, product) -> {
+                    ref("máquina", m.id(), "resto de combustível", product, d.materials());
+                    if (!m.fuel().containsKey(x)) {
+                        issues.add(Issue.error("resto-sem-combustivel", "Máquina '" + m.id() + "': waste de '" + x + "', que ela não queima"));
+                    }
+                });
+                m.coolant().forEach((x, rate) -> {
+                    ref("máquina", m.id(), "resfriamento", x, d.materials());
+                    var mat = d.materials().get(x);
+                    if (rate == null || rate <= 0 || m.fuel().containsKey(x)
+                            || (mat != null && mat.state() == dev.gautomation.core.model.MatterState.SOLID)) {
+                        issues.add(Issue.error("resfriamento-invalido", "Máquina '" + m.id() + "': o resfriamento '" + x
+                                + "' precisa ser um fluido que ela não queima, com vazão > 0"));
+                    }
+                });
                 if (m.virtual() && !m.cost().isEmpty()) {
                     issues.add(Issue.warning("custo-de-maquina-virtual", "Máquina '" + m.id() + "' não é construída no mapa; o custo dela é ignorado"));
                 }
                 if (m.isGenerator() && (m.power() <= 0 || m.fuel().isEmpty())) {
                     issues.add(Issue.error("gerador-invalido", "Gerador '" + m.id() + "' precisa de power > 0 e de fuel"));
                 }
-                if ((m.isPole() || m.isHighVoltage()) && (m.wire() <= 0 || m.supply() < 0 || m.limit() < 0)) {
-                    issues.add(Issue.error("poste-invalido", "Poste, torre ou subestação '" + m.id() + "' precisa de wire > 0, supply >= 0 e limit >= 0"));
+                if ((m.isPole() || m.isHighVoltage() || m.isMicrowave()) && (m.wire() <= 0 || m.supply() < 0 || m.limit() < 0 || m.loss() < 0 || m.loss() >= 1)) {
+                    issues.add(Issue.error("poste-invalido", "Poste, torre ou subestação '" + m.id() + "' precisa de wire > 0, supply >= 0, limit >= 0 e loss entre 0 e 1"));
                 }
                 if (m.isAccumulator() && (m.power() <= 0 || m.capacity() <= 0)) {
                     issues.add(Issue.error("acumulador-invalido", "Acumulador '" + m.id() + "' precisa de power > 0 e capacity > 0 (kJ)"));
@@ -242,11 +257,13 @@ public final class Validator {
                 changed = false;
                 for (var it = waiting.iterator(); it.hasNext(); ) {
                     Machine m = it.next();
-                    boolean fueled = m.fuel().isEmpty() || m.fuel().keySet().stream().anyMatch(mats::contains);
+                    boolean fueled = (m.fuel().isEmpty() || m.fuel().keySet().stream().anyMatch(mats::contains))
+                            && mats.containsAll(m.coolant().keySet());
                     boolean powered = !m.usesPower() || electric;
                     if (m.virtual() || (mats.containsAll(m.cost().keySet()) && fueled && powered)) {
                         cats.addAll(m.categories());
                         if (m.isGenerator() && m.power() > 0) electric = true;
+                        m.waste().forEach((x, product) -> { if (mats.contains(x)) mats.add(product); });
                         it.remove();
                         changed = true;
                     }
@@ -409,6 +426,7 @@ public final class Validator {
             d.goals().values().forEach(g -> consumed.addAll(g.deliver().keySet()));
             d.machines().values().forEach(m -> {
                 consumed.addAll(m.fuel().keySet());
+                consumed.addAll(m.coolant().keySet());
                 consumed.addAll(m.cost().keySet());
             });
             for (Material m : d.materials().values()) {

@@ -5,6 +5,7 @@ import dev.gautomation.core.model.GameData;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * O mapa de um mundo: gera chunks sob demanda e guarda os mais usados em cache.
@@ -23,9 +24,21 @@ public final class WorldMap {
         }
     });
 
+    private final Set<Long> frozen;
+
     public WorldMap(GameData data, long seed) {
+        this(data, seed, Set.of());
+    }
+
+    /** @param frozen chunks que ficam como eram antes dos recursos com {@code chance} */
+    public WorldMap(GameData data, long seed, Set<Long> frozen) {
         this.seed = seed;
-        this.generator = new MapGenerator(data, seed);
+        this.frozen = Set.copyOf(frozen);
+        this.generator = new MapGenerator(data, seed, this.frozen);
+    }
+
+    public Set<Long> frozen() {
+        return frozen;
     }
 
     public long seed() {

@@ -4,10 +4,12 @@ import dev.gautomation.core.model.GameData;
 import dev.gautomation.core.model.Material;
 import dev.gautomation.core.model.MatterState;
 import dev.gautomation.core.model.Resource;
+import dev.gautomation.core.player.Exploration;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.SplittableRandom;
 
 /**
@@ -20,6 +22,8 @@ import java.util.SplittableRandom;
  *   <li>Os 4 chunks centrais recebem uma jazida de cada recurso com {@code minDistance = 0}.</li>
  *   <li>Os demais recebem de 0 a 3 jazidas, sorteadas por {@code rarity} entre os recursos com
  *       {@code minDistance <= distância}.</li>
+ *   <li>Recursos com {@code chance} são sorteados depois, com um gerador próprio e só em tiles livres: não mudam as
+ *       demais jazidas. Chunks congelados ({@code frozen}) não os recebem.</li>
  *   <li>Sólidos formam manchas (raio 4–5 na área inicial, 3–6 fora dela); líquidos e gases formam de 1 a 3 poços.</li>
  *   <li>Não há rocha perto do Núcleo Central.</li>
  *   <li>A riqueza cresce com a distância, para valer a pena expandir.</li>
@@ -36,11 +40,18 @@ public final class MapGenerator {
     private final List<Resource> resources;
     private final List<Resource> starters;
     private final boolean[] fluid;
+    /** Chunks (como {@code Exploration.key}) que os jogadores conheciam antes de haver recursos com chance. */
+    private final Set<Long> frozen;
 
     public MapGenerator(GameData data, long seed) {
+        this(data, seed, Set.of());
+    }
+
+    public MapGenerator(GameData data, long seed, Set<Long> frozen) {
+        this.frozen = Set.copyOf(frozen);
         this.seed = seed;
         this.resources = List.copyOf(data.resources().values());
-        this.starters = resources.stream().filter(r -> r.minDistance() <= 0).toList();
+        this.starters = resources.stream().filter(r -> r.minDistance() <= 0 && r.chance() <= 0).toList();
         this.fluid = new boolean[resources.size()];
         for (int i = 0; i < resources.size(); i++) {
             Material m = data.materials().get(resources.get(i).material());
@@ -76,6 +87,11 @@ public final class MapGenerator {
                 if (r != null) b.place(r, d, rng);
             }
         }
+        for (Resource r : resources) {
+            if (r.chance() <= 0 || d < r.minDistance() || frozen.contains(Exploration.key(cx, cy))) continue;
+            SplittableRandom own = new SplittableRandom(Noise.hash(seed ^ (0x9E37_79B9L * r.id().hashCode()), cx, cy));
+            if (own.nextDouble() < r.chance()) b.place(r, d, own);
+        }
         return new Chunk(cx, cy, terrain, b.depositIndex, b.deposits);
     }
 
@@ -92,16 +108,20 @@ public final class MapGenerator {
 
     private Resource pick(int d, SplittableRandom rng) {
         double total = 0;
-        for (Resource r : resources) if (r.minDistance() <= d && r.rarity() > 0) total += r.rarity();
+        for (Resource r : resources) if (competes(r, d)) total += r.rarity();
         if (total <= 0) return null;
         double x = rng.nextDouble() * total;
         for (Resource r : resources) {
-            if (r.minDistance() <= d && r.rarity() > 0) {
+            if (competes(r, d)) {
                 x -= r.rarity();
                 if (x < 0) return r;
             }
         }
         return null;
+    }
+
+    private static boolean competes(Resource r, int d) {
+        return r.minDistance() <= d && r.rarity() > 0 && r.chance() <= 0;
     }
 
     private final class Builder {

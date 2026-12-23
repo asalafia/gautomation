@@ -56,6 +56,13 @@ final class Producer extends Entity {
         if (extractor) chooseDeposit(canExtract);
     }
 
+    /** Construída antes de a receita da jazida ser pesquisada: confere de novo de vez em quando. */
+    private void retryDeposit() {
+        if (extractor && recipe == null && factory.now() % Factory.TICKS_PER_SECOND == 0) {
+            chooseDeposit(factory.buildings().extractableBy(machine.id()));
+        }
+    }
+
     /** A jazida com mais tiles sob a máquina define a receita e a riqueza. */
     private void chooseDeposit(Set<String> canExtract) {
         Map<Deposit, Integer> covered = new HashMap<>();
@@ -266,6 +273,7 @@ final class Producer extends Entity {
 
     @Override
     void tick() {
+        retryDeposit();
         pushOutput();
         pushFluids();
         pullFluids();

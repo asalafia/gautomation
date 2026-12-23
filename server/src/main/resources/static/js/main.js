@@ -55,7 +55,7 @@ const game = {
   goalList: [],          // metas de entrega (dos dados), em ordem de tier
   // metas do mundo, como veio na última mensagem "goals"
   goals: { level: 1, completed: [], current: null, delivered: {} },
-  // alta tensão do mundo todo, da mensagem "powerLines": nodes [[x, y, alcance]], lines [[x0, y0, x1, y1]]
+  // alta tensão do mundo todo, da mensagem "powerLines": nodes [[x, y, alcance, microondas]], lines [[x0, y0, x1, y1, microondas]]
   powerLines: { nodes: [], lines: [] },
   // o próprio personagem, como veio na última mensagem "me": {x, y, backpack, carried, capacity, collecting, progress, nearCore}
   me: null,
@@ -77,6 +77,7 @@ const STATUS = [
   { id: "IDLE", label: "Sem consumo", color: "#8b94a3" },
   { id: "CHARGING", label: "Carregando", color: "#4ad0e0" },
   { id: "DISCHARGING", label: "Descarregando", color: "#e0b43a" },
+  { id: "NO_COOLANT", label: "Sem resfriamento", color: "#3d8be0" },
 ];
 const STATUS_BY_ID = Object.fromEntries(STATUS.map(s => [s.id, s]));
 let ws = null;
@@ -348,9 +349,10 @@ function renderInspect(msg) {
     recipeBox.innerHTML = "";
     const st = STATUS_BY_ID[msg.status] || STATUS[1];
     html += `<div class="row"><span class="dot" style="background:${st.color}"></span>${escapeHtml(msg.statusLabel || st.label)}</div>`;
-    html += `<div class="row">Fornecendo ${Math.round(msg.progress * (msg.power ? msg.power.machineKw : 0))} kW` +
-        ` <span class="muted">de ${msg.power ? msg.power.machineKw : 0} kW</span></div>`;
+    html += `<div class="row">Fornecendo ${kwText(msg.progress * (msg.power ? msg.power.machineKw : 0))}` +
+        ` <span class="muted">de ${kwText(msg.power ? msg.power.machineKw : 0)}</span></div>`;
     html += `<div class="bar"><div style="width:${Math.round(msg.progress * 100)}%"></div></div>`;
+    html += reactorHtml(msg);
     const fluids = msg.fuelTypes.filter(isFluid);
     if (fluids.length) {
       html += `<div class="row">Guardado: ${msg.fluid ? amountsF(msg.fluid, msg.amount) : "<span class='muted'>nada</span>"}` +
@@ -359,7 +361,7 @@ function renderInspect(msg) {
     }
     if (msg.fuelTypes.some(f => !isFluid(f))) html += fuelHtml({ ...msg, fuelTypes: msg.fuelTypes.filter(f => !isFluid(f)) });
     html += powerHtml(msg);
-  } else if (msg.kind === "pole" || msg.kind === "tower" || msg.kind === "substation") {
+  } else if (msg.kind === "pole" || msg.kind === "tower" || msg.kind === "substation" || msg.kind === "microwave") {
     recipeBox.innerHTML = "";
     html += powerHtml(msg);
   } else if (msg.kind === "accumulator") {
@@ -433,6 +435,25 @@ function energyText(kj) {
 
 const kwText = kw => Math.abs(kw) >= 10000 ? `${(kw / 1000).toFixed(1).replace(".", ",").replace(",0", "")} MW` : `${Math.round(kw)} kW`;
 
+/** Resfriamento e restos de combustível de um gerador que os usa (usina nuclear). */
+function reactorHtml(msg) {
+  const m = game.machines[msg.machine] || {};
+  let html = "";
+  for (const [f, rate] of Object.entries(m.coolant || {})) {
+    html += `<div class="row">Resfriamento: ${amountsF(f, msg.inputs[f] || 0)} <span class="muted">· ${rate}/s a plena carga</span></div>`;
+  }
+  if (Object.keys(m.coolant || {}).length) {
+    html += `<div class="row muted">Puxa dos tubos encostados em qualquer lado. Sem ele, só para: não há acidente.</div>`;
+  }
+  if (Object.keys(m.waste || {}).length) {
+    const count = Object.values(msg.outputs).reduce((a, b) => a + b, 0);
+    html += `<div class="row">Restos: ${amounts(msg.outputs, "nenhum")}</div>`;
+    if (count) html += `<div class="row"><button data-action="take">Pegar para a mochila (${count})</button></div>`;
+    html += `<div class="row muted">Saem pela frente (seta), por esteira. Cheia de restos, a usina para.</div>`;
+  }
+  return html;
+}
+
 /** Velocidade da esteira e o bônus da energia. */
 function beltPowerHtml(msg) {
   const boost = (game.machines[msg.machine] || {}).boost || 0, p = msg.power;
@@ -449,10 +470,20 @@ function beltPowerHtml(msg) {
 function wiresHtml(p) {
   let html = "";
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  if (p.microwave) {
+    html += `<div class="row">Micro-ondas: entregando ${kwText(p.transfer)} <span class="muted">de até ${kwText(p.limit)}</span></div>`;
+    html += `<div class="row muted">${count(p.poles, "estação", "estações")} · ${count(p.locals, "linha ligada", "linhas ligadas")}` +
+        ` · ${Math.round(p.loss * 100)}% se perde no caminho</div>`;
+    if (p.locals < 2) html += `<div class="row muted">Para levar energia, ligue estações de duas linhas diferentes, cada uma na área de uma subestação.</div>`;
+    return html;
+  }
   if (p.highVoltage) {
     html += `<div class="row">Linha de alta tensão: levando ${kwText(p.transfer)} <span class="muted">de até ${kwText(p.limit)}</span></div>`;
     html += `<div class="row muted">${count(p.poles, "torre ou subestação", "torres e subestações")} · ` +
         `${count(p.locals, "rede de postes ligada", "redes de postes ligadas")}</div>`;
+    if (Math.abs(p.wireless) > 0.5) {
+      html += `<div class="row">Micro-ondas: ${p.wireless > 0 ? "recebendo" : "enviando"} ${kwText(Math.abs(p.wireless))}</div>`;
+    }
     if (!p.locals && !p.consumers) {
       html += `<div class="row muted">Para usar esta energia, ponha um poste na área de uma subestação da linha.</div>`;
     }
@@ -478,14 +509,15 @@ function powerHtml(msg) {
     return `<div class="row"><span class="dot" style="background:#e0457a"></span>Fora da rede elétrica</div>` +
         `<div class="row muted">Coloque um poste perto: a área que ele abastece aparece ao escolher um poste.</div>`;
   }
+  if (p.microwave) return wiresHtml(p);
   let html = "";
   if (msg.kind === "producer") {
     html += `<div class="row">Energia: ${p.machineKw} kW · rede dando ${Math.round(p.satisfaction * 100)}%</div>`;
     if (p.satisfaction < 1 && p.capacity > 0) html += `<div class="row muted">Falta energia: todas as máquinas da rede ficam mais lentas.</div>`;
   }
   const pct = p.demand > 0 ? Math.min(100, p.supplied / Math.max(p.capacity, p.demand) * 100) : 0;
-  html += `<div class="row">Rede: ${Math.round(p.supplied)} kW usados de ${Math.round(p.capacity)} kW disponíveis` +
-      (p.demand > p.capacity + 0.5 ? ` <span class="muted">(pedidos ${Math.round(p.demand)} kW)</span>` : "") + `</div>`;
+  html += `<div class="row">Rede: ${kwText(p.supplied)} usados de ${kwText(p.capacity)} disponíveis` +
+      (p.demand > p.capacity + 0.5 ? ` <span class="muted">(pedidos ${kwText(p.demand)})</span>` : "") + `</div>`;
   html += `<div class="bar"><div style="width:${pct}%;background:${p.demand > p.capacity + 0.5 ? "#e0457a" : "#4ad0e0"}"></div></div>`;
   html += `<div class="row muted">${p.highVoltage ? "" : `${p.poles} poste${p.poles === 1 ? "" : "s"} · `}${p.generators} gerador${p.generators === 1 ? "" : "es"}` +
       (p.accumulators ? ` · ${p.accumulators} acumulador${p.accumulators === 1 ? "" : "es"}` : "") +
@@ -1283,7 +1315,7 @@ function inPoleSupply(x, y, w, h) {
 function showsPowerAreas() {
   const tool = game.tool && game.machines[game.tool];
   if (tool && tool.boost) return false;   // energia opcional: não polui a tela ao construir esteiras
-  if (tool && (tool.role === "pole" || tool.role === "substation" || tool.power > 0)) return true;
+  if (tool && (tool.role === "pole" || tool.role === "substation" || tool.role === "microwave" || tool.power > 0)) return true;
   const sel = game.selected !== null && game.buildings.get(game.selected);
   return !!(sel && (isPole(sel.machine) || isSubstation(sel.machine) || (game.machines[sel.machine] || {}).power > 0));
 }
@@ -1354,12 +1386,27 @@ function drawHighVoltage(s, stations) {
       ctx.strokeStyle = "#b9c2cf"; ctx.lineWidth = Math.max(1.5, s * 0.09);
     }
   }
-  if (!game.powerLines.lines.length) return;
+  const cables = game.powerLines.lines.filter(l => !l[4]), beams = game.powerLines.lines.filter(l => l[4]);
+  if (beams.length) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(212,122,232,.75)";
+    ctx.lineWidth = Math.max(1.5, s * 0.08);
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    for (const [x0, y0, x1, y1] of beams) {
+      const a = worldToScreen(x0, y0), b = worldToScreen(x1, y1);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (!cables.length) return;
   for (const [color, width] of [["rgba(20,23,28,.8)", Math.max(3, s * 0.12)], ["#e8c95a", Math.max(1.2, s * 0.05)]]) {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.beginPath();
-    for (const [x0, y0, x1, y1] of game.powerLines.lines) {
+    for (const [x0, y0, x1, y1] of cables) {
       const a = worldToScreen(x0, y0), b = worldToScreen(x1, y1);
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
@@ -1371,18 +1418,22 @@ function drawHighVoltage(s, stations) {
 /** Aviso sobre energia para a prévia (não impede construir). */
 function powerHint(machineId, x, y, w, h) {
   const m = game.machines[machineId];
-  if (!m || game.research.unlockAll) return "";
+  if (!m) return "";
+  if (m.role === "tower" || m.role === "substation" || m.role === "microwave") {
+    const mw = m.role === "microwave";
+    const alone = mw && ![...game.buildings.values()].some(b => isSubstation(b.machine) && inSupplyOf(b, x, y, w, h));
+    const where = alone ? " · fora da área de uma subestação" : "";
+    const dist = game.powerLines.nodes.filter(n => !!n[3] === mw).map(([nx, ny, wire]) => ({ d: Math.hypot(x + w / 2 - nx, y + h / 2 - ny), wire }))
+        .sort((a, b) => a.d - b.d)[0];
+    if (!dist) return where + (mw ? " · primeira estação" : " · primeira peça de uma linha");
+    return where + (dist.d <= Math.min(m.wire, dist.wire) ? ` · liga ${mw ? "à estação" : "à linha"} (a ${Math.round(dist.d)} tiles)`
+        : ` · fora do alcance da ${mw ? "estação" : "linha"} mais próxima (${Math.round(dist.d)} de ${m.wire} tiles)`);
+  }
+  if (game.research.unlockAll) return "";
   if (m.role === "pole") {
     const fake = { machine: machineId, x, y };
     const n = [...game.buildings.values()].filter(b => isPole(b.machine) && polesLink(fake, b)).length;
     return n ? ` · liga a ${n} poste${n === 1 ? "" : "s"}` : " · nenhum poste ao alcance";
-  }
-  if (m.role === "tower" || m.role === "substation") {
-    const dist = game.powerLines.nodes.map(([nx, ny, wire]) => ({ d: Math.hypot(x + w / 2 - nx, y + h / 2 - ny), wire }))
-        .sort((a, b) => a.d - b.d)[0];
-    if (!dist) return " · primeira peça de uma linha";
-    return dist.d <= Math.min(m.wire, dist.wire) ? ` · liga à linha (a ${Math.round(dist.d)} tiles)`
-        : ` · fora do alcance da linha mais próxima (${Math.round(dist.d)} de ${m.wire} tiles)`;
   }
   if (m.boost) return inPoleSupply(x, y, w, h) ? ` · na área de um poste: até +${Math.round(m.boost * 100)}% de velocidade` : "";
   if (m.power > 0 && !inPoleSupply(x, y, w, h)) {
@@ -1728,6 +1779,7 @@ function initBuildTools(data) {
           (m.role === "pole" ? ` · liga postes a até ${m.wire} tiles, abastece ${2 * m.supply + 1}x${2 * m.supply + 1}`
               : m.role === "tower" || m.role === "substation" ? ` · alta tensão: liga a até ${m.wire} tiles` +
                   (m.supply ? `, abastece ${2 * m.supply + m.width}x${2 * m.supply + m.height}` : "") : "") +
+          (m.role === "microwave" ? ` · sem fio: liga a até ${m.wire} tiles, perde ${Math.round(m.loss * 100)}%` : "") +
           (m.limit ? ` · leva até ${m.limit / 1000} MW` : "");
       b.innerHTML = `${m.name} <span class="muted">${m.width}x${m.height}</span>`;
       b.style.borderLeftColor = KIND_COLOR[kind] || "#ccc";
@@ -1867,7 +1919,7 @@ function connect() {
     if (msg.type === "tick") document.getElementById("online").textContent = msg.online;
     if (msg.type === "welcome") resetBuildings();   // pode ser outro servidor (ou o mesmo reiniciado)
     if (msg.type === "placed" || msg.type === "removed") applyEvent(msg);
-    if (msg.type === "reset") resetBuildings();
+    if (msg.type === "reset") { map.chunks.clear(); resetBuildings(); }   // outro save pode ter outras jazidas e névoa
     if (msg.type === "rejected") {
       const missing = msg.reason === "TOO_EXPENSIVE" && game.tool && game.tool !== "remove" ? missingFor(game.tool) : {};
       toast(Object.keys(missing).length ? `Faltam na mochila: ${costText(missing)}` : msg.message);

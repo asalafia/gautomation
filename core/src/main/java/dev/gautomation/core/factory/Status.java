@@ -10,7 +10,8 @@ public enum Status {
     NO_POWER("Sem energia"),
     IDLE("Sem consumo"),
     CHARGING("Carregando"),
-    DISCHARGING("Descarregando");
+    DISCHARGING("Descarregando"),
+    NO_COOLANT("Sem resfriamento");
 
     private final String label;
 

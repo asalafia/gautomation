@@ -33,6 +33,9 @@ import java.util.Map;
  * @param limit         poste, torre ou subestação: kW que a rede dela leva no máximo; o excesso não passa. 0 = sem limite
  * @param boost         esteira: velocidade a mais quando recebe {@code power} kW da rede (0.25 = +25%). A energia é
  *                      opcional: sem ela, a esteira anda na velocidade normal
+ * @param coolant       gerador: fluido de resfriamento → unidades por segundo a plena carga. Sem ele, o gerador para
+ * @param waste         gerador: combustível → material que sobra de cada unidade queimada. Sai pela frente (seta)
+ * @param loss          estação de micro-ondas: fração da energia perdida no caminho (0.15 = 15%)
  */
 public record Machine(
         String id,
@@ -54,19 +57,24 @@ public record Machine(
         int supply,
         int tunnel,
         double limit,
-        double boost) {
+        double boost,
+        Map<String, Double> coolant,
+        Map<String, String> waste,
+        double loss) {
 
     /** Maior lado permitido, em tiles. Uma máquina cobre no máximo 2x2 chunks. */
     public static final int MAX_SIZE = 16;
 
     public static final java.util.Set<String> ROLES = java.util.Set.of("belt", "splitter", "storage", "pipe", "tank", "pump", "valve", "lab",
-            "generator", "pole", "accumulator", "tower", "substation");
+            "generator", "pole", "accumulator", "tower", "substation", "microwave");
 
     public Machine {
         if (role != null && role.isBlank()) role = null;
         categories = Norm.list(categories);
         cost = Norm.map(cost);
         fuel = Norm.map(fuel);
+        coolant = Norm.map(coolant);
+        waste = Norm.map(waste);
         if (speed <= 0) speed = 1.0;
         if (width == 0) width = 1;
         if (height == 0) height = 1;
@@ -77,14 +85,14 @@ public record Machine(
                    boolean startUnlocked, boolean virtual, int width, int height, String role, int capacity,
                    Map<String, Integer> cost, Map<String, Double> fuel) {
         this(id, name, kind, tier, categories, speed, startUnlocked, virtual, width, height, role, capacity, cost, fuel,
-                0, 0, 0, 0, 0, 0);
+                0, 0, 0, 0, 0, 0, null, null, 0);
     }
 
     public Machine(String id, String name, String kind, int tier, List<String> categories, double speed,
                    boolean startUnlocked, boolean virtual, int width, int height, String role, int capacity,
                    Map<String, Integer> cost, Map<String, Double> fuel, double power, double wire, int supply) {
         this(id, name, kind, tier, categories, speed, startUnlocked, virtual, width, height, role, capacity, cost, fuel,
-                power, wire, supply, 0, 0, 0);
+                power, wire, supply, 0, 0, 0, null, null, 0);
     }
 
     public boolean isGenerator() {
@@ -98,6 +106,11 @@ public record Machine(
     /** Nó de linha de alta tensão: torre ou subestação. */
     public boolean isHighVoltage() {
         return "tower".equals(role) || "substation".equals(role);
+    }
+
+    /** Estação de micro-ondas: liga linhas de alta tensão distantes, sem fio. */
+    public boolean isMicrowave() {
+        return "microwave".equals(role);
     }
 
     public boolean isAccumulator() {

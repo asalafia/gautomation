@@ -4,7 +4,7 @@ import dev.gautomation.core.build.Building;
 import dev.gautomation.core.model.Machine;
 
 /**
- * Nó de rede elétrica: poste, torre de alta tensão ou subestação. Liga-se aos nós do mesmo tipo de rede a até
+ * Nó de rede elétrica: poste, torre de alta tensão, subestação ou estação de micro-ondas. Liga-se aos nós do mesmo tipo de rede a até
  * {@link Machine#wire()} tiles; postes e subestações abastecem as máquinas que têm algum tile a até
  * {@link Machine#supply()} tiles deles. Quem calcula a rede é {@link Power}; o nó em si não faz nada.
  */
@@ -19,9 +19,13 @@ final class Pole extends Entity {
         return machine.isHighVoltage();
     }
 
+    boolean microwave() {
+        return machine.isMicrowave();
+    }
+
     /** Se abastece uma área: as torres só transportam. */
     boolean supplies() {
-        return !"tower".equals(machine.role());
+        return !"tower".equals(machine.role()) && !machine.isMicrowave();
     }
 
     /** Centro, em tiles. */

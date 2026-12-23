@@ -22,10 +22,11 @@ import java.util.SplittableRandom;
  * @param avatars        personagens dos jogadores (posição e mochila)
  * @param explored       chunks explorados (névoa), como {@code Exploration.key}; null = calcular (saves antigos)
  * @param goals          metas de entrega cumpridas e em andamento
+ * @param frozen         chunks conhecidos antes dos recursos com {@code chance} (urânio), que não os recebem
  */
 public record WorldState(int formatVersion, long tick, long seed, List<Building> buildings, long nextBuildingId,
                          List<BuildingState> states, ResearchState research, List<AvatarState> avatars,
-                         List<Long> explored, GoalState goals) {
+                         List<Long> explored, GoalState goals, List<Long> frozen) {
 
     /**
      * Histórico do formato:
@@ -41,9 +42,11 @@ public record WorldState(int formatVersion, long tick, long seed, List<Building>
      *   <li>+ o que foi pago por cada construção ({@link Building#paid}). Nas anteriores fica null, e remover
      *       devolve o custo atual da máquina, como antes.</li>
      *   <li>+ metas de entrega. Mundos anteriores começam da primeira meta.</li>
+     *   <li>+ chunks congelados. Nos mundos anteriores são os já explorados, calculados ao carregar: o mapa deles
+     *       não muda, e o urânio aparece no resto.</li>
      * </ol>
      */
-    public static final int CURRENT_FORMAT = 9;
+    public static final int CURRENT_FORMAT = 10;
 
     public WorldState {
         buildings = buildings == null ? List.of() : List.copyOf(buildings);
@@ -53,6 +56,13 @@ public record WorldState(int formatVersion, long tick, long seed, List<Building>
         avatars = avatars == null ? List.of() : List.copyOf(avatars);
         if (explored != null) explored = List.copyOf(explored);
         if (goals == null) goals = GoalState.empty();
+        frozen = frozen == null ? List.of() : List.copyOf(frozen);
+    }
+
+    public WorldState(int formatVersion, long tick, long seed, List<Building> buildings, long nextBuildingId,
+                      List<BuildingState> states, ResearchState research, List<AvatarState> avatars, List<Long> explored,
+                      GoalState goals) {
+        this(formatVersion, tick, seed, buildings, nextBuildingId, states, research, avatars, explored, goals, null);
     }
 
     public WorldState(int formatVersion, long tick, long seed, List<Building> buildings, long nextBuildingId,
@@ -72,6 +82,11 @@ public record WorldState(int formatVersion, long tick, long seed, List<Building>
 
     public WorldState(int formatVersion, long tick, long seed, List<Building> buildings, long nextBuildingId) {
         this(formatVersion, tick, seed, buildings, nextBuildingId, List.of());
+    }
+
+    /** Se o estado é de antes dos recursos com {@code chance}: o que já foi explorado não pode mudar. */
+    static boolean predatesExtraResources(WorldState original) {
+        return original.formatVersion() < 10;
     }
 
     /** Estado sem construções. */
@@ -121,6 +136,11 @@ public record WorldState(int formatVersion, long tick, long seed, List<Building>
             // v8 não tinha metas: começa da primeira, que pode ser cumprida já com o estoque do Núcleo
             s = new WorldState(9, s.tick(), s.seed(), s.buildings(), s.nextBuildingId(), s.states(), s.research(),
                     s.avatars(), s.explored());
+        }
+        if (s.formatVersion() == 9) {
+            // os chunks congelados saem da exploração: quem preenche é o World, ao restaurar
+            s = new WorldState(10, s.tick(), s.seed(), s.buildings(), s.nextBuildingId(), s.states(), s.research(),
+                    s.avatars(), s.explored(), s.goals());
         }
         return s;
     }

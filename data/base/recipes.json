@@ -29,6 +29,10 @@
   { "id": "craqueamento", "name": "Craqueamento", "category": "craqueamento", "time": 4, "inputs": { "oleo_pesado": 10, "hidrogenio": 5 }, "outputs": { "combustivel_refinado": 8, "gas_leve": 4 } },
   { "id": "processador", "name": "Processador", "category": "montagem_avancada", "time": 6, "inputs": { "circuito": 4, "polimero": 2, "acido_sulfurico": 5 }, "outputs": { "processador": 1 } },
 
+  { "id": "minerar_uranio", "name": "Minerar Urânio", "category": "mineracao_pesada", "time": 4, "resource": "jazida_uranio", "outputs": { "minerio_uranio": 1 } },
+  { "id": "enriquecer_uranio", "name": "Enriquecer Urânio", "category": "enriquecimento", "time": 8, "inputs": { "minerio_uranio": 10, "acido_sulfurico": 5 }, "outputs": { "uranio_enriquecido": 1 } },
+  { "id": "combustivel_nuclear", "name": "Combustível Nuclear", "category": "montagem_avancada", "time": 10, "inputs": { "uranio_enriquecido": 2, "placa_ferro": 4 }, "outputs": { "combustivel_nuclear": 1 } },
+  { "id": "reprocessar_combustivel", "name": "Reprocessar Combustível", "category": "enriquecimento", "time": 12, "inputs": { "combustivel_usado": 4, "acido_sulfurico": 10 }, "outputs": { "uranio_enriquecido": 1 } },
   { "id": "plasma", "name": "Plasma", "category": "plasma", "time": 4, "inputs": { "hidrogenio": 20, "gas_leve": 5 }, "outputs": { "plasma": 10 } },
   { "id": "material_quantico", "name": "Material Quântico", "category": "quantico", "time": 10, "inputs": { "processador": 2, "plasma": 20, "oxigenio": 10 }, "outputs": { "material_quantico": 1 } },
   { "id": "nucleo_fusao", "name": "Núcleo de Fusão", "category": "fusao", "time": 30, "inputs": { "material_quantico": 4, "hidrogenio": 50, "combustivel_refinado": 20 }, "outputs": { "nucleo_fusao": 1 } }

@@ -353,4 +353,23 @@ class AvatarTest {
         assertTrue(w.remove(ANA, c[0] + 3, c[1]).isOk());
         assertEquals(Map.of("minerio_ferro", 5, "madeira", 5), w.avatar(ANA).backpack());
     }
+
+    @Test
+    void oldWorldsKeepTheMapTheyExplored() {
+        long key = dev.gautomation.core.player.Exploration.key(9, 9);
+        WorldState s = new World(DATA, WorldState.newWorld(SEED)).snapshot();
+        assertEquals(List.of(), s.frozen(), "mundo novo: urânio em qualquer lugar");
+        World old = new World(DATA, new WorldState(9, 10, SEED, List.of(new Building(1, "bau", 900, 900, 0)), 2, List.of(),
+                s.research(), List.of(), List.of(key), s.goals()));
+        assertEquals(java.util.Set.of(key), old.map().frozen());
+        // continua valendo depois de salvar de novo, mesmo explorando mais
+        old.exploration().reveal(20, 20, 1);
+        World again = new World(DATA, old.snapshot());
+        assertEquals(java.util.Set.of(key), again.map().frozen());
+
+        World ancient = new World(DATA, new WorldState(6, 10, SEED, List.of(new Building(1, "bau", 900, 900, 0)), 2, List.of(),
+                s.research(), null, null));
+        assertTrue(ancient.map().frozen().contains(dev.gautomation.core.player.Exploration.key(28, 28)),
+                "sem névoa no save: vale o entorno das construções");
+    }
 }

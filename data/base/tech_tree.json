@@ -132,6 +132,11 @@
     "cost": { "polimero": 100, "circuito": 200 },
     "unlocks": { "effects": [{ "type": "extraction_speed", "value": 0.25 }] } },
 
+  { "id": "energia_nuclear", "name": "Energia Nuclear", "tier": 4, "category": "energia",
+    "requires": ["processadores", "extracao_3", "alta_tensao"], "cost": { "circuito": 300, "processador": 50, "acido_sulfurico": 200 },
+    "unlocks": { "machines": ["centrifuga", "usina_nuclear"], "recipes": ["minerar_uranio", "enriquecer_uranio", "combustivel_nuclear", "reprocessar_combustivel"] },
+    "description": "Urânio das jazidas distantes vira combustível. A usina precisa de água e deixa combustível usado, que pode ser reprocessado." },
+
   { "id": "plasma", "name": "Física de Plasma", "tier": 5, "category": "quimica", "requires": ["craqueamento", "fluidos_pressao", "processadores"],
     "cost": { "processador": 100, "combustivel_refinado": 200 },
     "unlocks": { "machines": ["camara_plasma"], "recipes": ["plasma"] },
@@ -146,6 +151,10 @@
     "cost": { "material_quantico": 100, "combustivel_refinado": 500 },
     "unlocks": { "machines": ["reator_fusao"], "recipes": ["nucleo_fusao"] },
     "description": "Objetivo final: entregar Núcleos de Fusão no Núcleo Central conclui o nível 5." },
+  { "id": "microondas", "name": "Transmissão por Micro-ondas", "tier": 5, "category": "energia",
+    "requires": ["energia_nuclear", "plasma"], "cost": { "processador": 200, "plasma": 200 },
+    "unlocks": { "machines": ["estacao_microondas"] },
+    "description": "Liga linhas de alta tensão a até 1200 tiles, sem fio, com 15% de perda. A estação fica na área de uma subestação." },
   { "id": "usina_fusao", "name": "Usina de Fusão", "tier": 5, "category": "energia",
     "requires": ["fusao"], "cost": { "nucleo_fusao": 10, "processador": 200 },
     "unlocks": { "machines": ["usina_fusao"] },

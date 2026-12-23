@@ -16,6 +16,7 @@ import java.util.Set;
  *       que usam energia com algum tile ali ficam na rede dele. Uma máquina alcançada por duas redes fica na primeira.</li>
  *   <li>Torres e subestações se ligam da mesma forma, só entre si, em linhas de alta tensão. Uma subestação
  *       liga direto na linha o que está na área dela, e também as redes de postes que têm um poste ali.</li>
+ *   <li>Estações de micro-ondas se ligam entre si, sem fio, e cada uma leva a linha da subestação que a alcança.</li>
  * </ul>
  */
 final class Power {
@@ -24,6 +25,7 @@ final class Power {
     private long version = -1;
     private List<PowerNetwork> networks = List.of();
     private Map<Entity, PowerNetwork> attached = Map.of();
+    private List<PowerGrid> grids = List.of();
     private PowerLines lines = PowerLines.NONE;
 
     Power(Factory factory) {
@@ -44,16 +46,7 @@ final class Power {
     /** Distribui a energia deste tick, com o que foi pedido no anterior. Roda antes das entidades. */
     void tick() {
         refresh();
-        for (PowerNetwork n : networks) {
-            if (n.line != null) continue;   // roda junto com a linha dela
-            if (!n.highVoltage) {
-                PowerNetwork.tick(List.of(n), 0);
-                continue;
-            }
-            List<PowerNetwork> group = new ArrayList<>(n.locals);
-            group.add(n);
-            PowerNetwork.tick(group, n.limit);
-        }
+        for (PowerGrid g : grids) g.tick();
     }
 
     /**
@@ -92,11 +85,12 @@ final class Power {
 
     private void refresh() {
         if (version == factory.topology()) return;
-        List<Pole> low = new ArrayList<>(), high = new ArrayList<>();
-        for (Entity e : factory.entities()) if (e instanceof Pole p) (p.highVoltage() ? high : low).add(p);
+        List<Pole> low = new ArrayList<>(), high = new ArrayList<>(), wireless = new ArrayList<>();
+        for (Entity e : factory.entities()) if (e instanceof Pole p) (p.microwave() ? wireless : p.highVoltage() ? high : low).add(p);
         List<PowerNetwork> out = new ArrayList<>();
         Map<Entity, PowerNetwork> map = new IdentityHashMap<>();
         List<PowerLines.Line> cables = new ArrayList<>();
+        for (List<Pole> members : components(wireless, cables)) out.add(network(members, map));
         // a alta tensão primeiro: o que está na área de uma subestação liga direto nela, sem passar pelos fios
         for (List<Pole> members : components(high, cables)) out.add(network(members, map));
         for (List<Pole> members : components(low, null)) out.add(network(members, map));
@@ -107,6 +101,13 @@ final class Power {
                 for (Entity e : area(p)) {
                     if (!(e instanceof Pole q) || q.highVoltage()) continue;
                     PowerNetwork local = map.get(q);
+                    if (local.microwave) {   // a estação leva a linha inteira para o enlace
+                        if (n.link == null) {
+                            n.link = local;
+                            local.locals.add(n);
+                        }
+                        continue;
+                    }
                     if (local.line != null) continue;
                     local.line = n;
                     n.locals.add(local);
@@ -117,9 +118,14 @@ final class Power {
             if (e instanceof Generator g) g.setConnected(map.containsKey(g));
             if (e instanceof Accumulator a && !map.containsKey(a)) a.disconnect();
         }
+        List<PowerGrid> roots = new ArrayList<>();
+        for (PowerNetwork n : out) if (n.line == null && n.link == null) roots.add(new PowerGrid(n));
+        grids = roots;
         List<PowerLines.Node> nodes = new ArrayList<>();
-        for (Pole p : high) nodes.add(new PowerLines.Node(p.cx(), p.cy(), p.machine.wire()));
-        lines = high.isEmpty() ? PowerLines.NONE : new PowerLines(List.copyOf(nodes), List.copyOf(cables));
+        for (List<Pole> list : List.of(high, wireless)) {
+            for (Pole p : list) nodes.add(new PowerLines.Node(p.cx(), p.cy(), p.machine.wire(), p.microwave()));
+        }
+        lines = nodes.isEmpty() ? PowerLines.NONE : new PowerLines(List.copyOf(nodes), List.copyOf(cables));
         networks = out;
         attached = map;
         version = factory.topology();
@@ -185,7 +191,7 @@ final class Power {
                 members.add(p);
                 if (cables != null && parent[next] >= 0) {
                     Pole q = poles.get(parent[next]);
-                    cables.add(new PowerLines.Line(q.cx(), q.cy(), p.cx(), p.cy()));
+                    cables.add(new PowerLines.Line(q.cx(), q.cy(), p.cx(), p.cy(), p.microwave()));
                 }
                 int from = next;
                 next = -1;

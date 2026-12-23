@@ -109,4 +109,48 @@ class MapGeneratorTest {
         assertEquals(3, MapGenerator.distance(-4, 0));
         assertNotEquals(0, MapGenerator.distance(1, 0));
     }
+
+    /** Os mesmos dados sem os recursos sorteados à parte: como o mapa era antes deles. */
+    private static GameData withoutExtras() {
+        var res = new java.util.LinkedHashMap<>(DATA.resources());
+        res.values().removeIf(r -> r.chance() > 0);
+        return new GameData(DATA.packs(), DATA.materials(), res, DATA.machines(), DATA.recipes(), DATA.techs());
+    }
+
+    @Test
+    void extraResourcesDoNotMoveTheOthers() {
+        for (long seed : new long[]{1, 99, 20261218}) {
+            MapGenerator now = new MapGenerator(DATA, seed), before = new MapGenerator(withoutExtras(), seed);
+            int uranium = 0;
+            for (int cx = -14; cx < 14; cx++) {
+                for (int cy = -14; cy < 14; cy++) {
+                    Chunk a = before.generate(cx, cy), b = now.generate(cx, cy);
+                    assertEquals(a.deposits(), b.deposits().subList(0, a.deposits().size()));
+                    for (int i = 0; i < a.depositIndexBytes().length; i++) {
+                        if (a.depositIndexBytes()[i] != (byte) Chunk.NO_DEPOSIT) {
+                            assertEquals(a.depositIndexBytes()[i], b.depositIndexBytes()[i]);
+                        }
+                    }
+                    uranium += b.deposits().size() - a.deposits().size();
+                }
+            }
+            assertTrue(uranium > 25 && uranium < 100, "jazidas de urânio em 28x28 chunks: " + uranium);
+        }
+    }
+
+    @Test
+    void frozenChunksStayAsTheyWere() {
+        MapGenerator free = new MapGenerator(DATA, 5);
+        for (int cx = 6; cx < 40; cx++) {
+            Chunk c = free.generate(cx, 0);
+            if (c.deposits().stream().noneMatch(d -> d.resource().equals("jazida_uranio"))) continue;
+            Set<Long> frozen = Set.of(dev.gautomation.core.player.Exploration.key(cx, 0));
+            Chunk same = new MapGenerator(DATA, 5, frozen).generate(cx, 0);
+            Chunk before = new MapGenerator(withoutExtras(), 5).generate(cx, 0);
+            assertArrayEquals(before.depositIndexBytes(), same.depositIndexBytes());
+            assertEquals(before.deposits(), same.deposits());
+            return;
+        }
+        throw new AssertionError("nenhum urânio na fileira");
+    }
 }

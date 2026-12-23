@@ -2,27 +2,15 @@ package dev.gautomation.core.factory;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.ToDoubleFunction;
 
 /**
- * Uma rede elétrica: postes ligados entre si (ou torres e subestações), os geradores, os acumuladores e as
- * máquinas que eles alcançam. Os fios levam no máximo {@link #limit} kW.
- * <p>
- * Redes de postes ligadas à mesma linha de alta tensão trocam energia por ela, até o limite da linha. A cada tick,
- * em {@link #tick(List, double)}:
- * <ol>
- *   <li>os geradores fornecem o que as máquinas da própria rede pediram no tick anterior;</li>
- *   <li>a sobra deles cobre a falta das outras redes da linha;</li>
- *   <li>os acumuladores cobrem o que ainda falta, primeiro na própria rede e depois nas outras;</li>
- *   <li>se ainda falta, as máquinas da rede desaceleram na mesma proporção ({@link #satisfaction});</li>
- *   <li>a sobra dos geradores acelera as esteiras, que nunca tiram energia das máquinas nem dos acumuladores;</li>
- *   <li>o que ainda sobra nos geradores carrega os acumuladores, na mesma ordem.</li>
- * </ol>
- * Só a thread do tick usa.
+ * Uma rede elétrica: postes ligados entre si (ou torres e subestações, ou estações de micro-ondas), os geradores, os
+ * acumuladores e as máquinas que eles alcançam. Os fios levam no máximo {@link #limit} kW. Quem reparte a energia
+ * entre as redes é {@link PowerGrid}. Só a thread do tick usa.
  */
 final class PowerNetwork {
 
-    private static final double EPS = 1e-9;
+    static final double EPS = 1e-9;
 
     final List<Pole> poles;
     final List<Entity> consumers;
@@ -34,6 +22,14 @@ final class PowerNetwork {
     final boolean highVoltage;
     /** Rede de postes: a linha de alta tensão em que está ligada, ou null. */
     PowerNetwork line;
+    /** Enlace de micro-ondas: só estações, sem máquinas; em {@link #locals} ficam as linhas ligadas a ele. */
+    final boolean microwave;
+    /** Enlace: fração perdida no caminho. */
+    final double loss;
+    /** Linha de alta tensão: o enlace de micro-ondas em que está ligada, ou null. */
+    PowerNetwork link;
+    /** Linha: kW recebidos por micro-ondas; negativo, enviados. */
+    double wireless;
     /** Linha de alta tensão: as redes de postes ligadas a ela. */
     final List<PowerNetwork> locals = new ArrayList<>();
 
@@ -59,14 +55,14 @@ final class PowerNetwork {
     double charging;
     /** kW recebidos da linha; negativo, enviados. */
     double imported;
-    /** Linha de alta tensão: kW que ela está levando de uma rede para outra. */
+    /** Linha ou enlace: kW que está levando de uma rede para outra (no enlace, já sem a perda). */
     double transferred;
     double satisfaction;
 
     private double[] avail, out, in;
     /** kW que os acumuladores ainda aceitam no tick. */
     private double room;
-    private double generated, discharged, charged;
+    double generated, discharged, charged;
 
     PowerNetwork(List<Pole> poles, List<Entity> consumers, List<Generator> generators, List<Accumulator> accumulators) {
         this.poles = List.copyOf(poles);
@@ -77,108 +73,12 @@ final class PowerNetwork {
         for (Pole p : poles) if (p.machine.limit() > 0) min = Math.min(min, p.machine.limit());
         this.limit = min;
         this.highVoltage = !poles.isEmpty() && poles.getFirst().highVoltage();
-    }
-
-    /** Um tick de redes que trocam energia entre si por uma linha que leva até {@code lineLimit} kW. */
-    static void tick(List<PowerNetwork> group, double lineLimit) {
-        double total = 0;
-        for (PowerNetwork n : group) {
-            n.begin();
-            total += n.capacity + n.reserve;
-        }
-        double spare = sum(group, PowerNetwork::surplus);
-        for (PowerNetwork n : group) {
-            double fromLine = Math.min(lineLimit, spare - n.surplus());
-            n.offered = Math.min(n.limit, n.capacity + Math.max(0, fromLine));
-        }
-
-        double left = lineLimit;
-        // sobra dos geradores → falta das outras redes
-        double from = spare, to = sum(group, PowerNetwork::lack);
-        double moved = Math.min(left, Math.min(from, to));
-        if (moved > EPS) {
-            for (PowerNetwork n : group) {
-                double give = moved * n.surplus() / from, get = moved * n.lack() / to;
-                n.generated += give;
-                n.supplied += get;
-                n.imported += get - give;
-            }
-            left -= moved;
-        }
-        // acumuladores: a própria rede, depois as outras
-        for (PowerNetwork n : group) {
-            double d = Math.min(n.lack(), n.reserve);
-            n.supplied += d;
-            n.discharged += d;
-        }
-        from = sum(group, PowerNetwork::spareReserve);
-        to = sum(group, PowerNetwork::lack);
-        moved = Math.min(left, Math.min(from, to));
-        if (moved > EPS) {
-            for (PowerNetwork n : group) {
-                double give = moved * n.spareReserve() / from, get = moved * n.lack() / to;
-                n.discharged += give;
-                n.supplied += get;
-                n.imported += get - give;
-            }
-            left -= moved;
-        }
-        // esteiras: só a sobra dos geradores, da própria rede e depois das outras
-        from = sum(group, PowerNetwork::surplus);
-        for (PowerNetwork n : group) {
-            double own = n.surplus();
-            boolean any = Math.min(n.headroom(), own + Math.min(left, from - own)) > EPS;
-            n.beltShare = any ? 1 : 0;   // para quem está vazia agora; com pedido, vale a conta do fim
-        }
-        for (PowerNetwork n : group) {
-            double b = Math.min(n.surplus(), n.beltDemand);
-            n.generated += b;
-            n.beltKw += b;
-        }
-        from = sum(group, PowerNetwork::surplus);
-        to = sum(group, PowerNetwork::beltLack);
-        moved = Math.min(left, Math.min(from, to));
-        if (moved > EPS) {
-            for (PowerNetwork n : group) {
-                double give = moved * n.surplus() / from, get = moved * n.beltLack() / to;
-                n.generated += give;
-                n.beltKw += get;
-                n.imported += get - give;
-            }
-            left -= moved;
-        }
-        // o que ainda sobra nos geradores carrega acumuladores: a própria rede, depois as outras
-        for (PowerNetwork n : group) {
-            double c = Math.min(n.surplus(), n.room);
-            n.generated += c;
-            n.charged += c;
-        }
-        from = sum(group, PowerNetwork::surplus);
-        to = sum(group, PowerNetwork::spareRoom);
-        moved = Math.min(left, Math.min(from, to));
-        if (moved > EPS) {
-            for (PowerNetwork n : group) {
-                double give = moved * n.surplus() / from, get = moved * n.spareRoom() / to;
-                n.generated += give;
-                n.charged += get;
-                n.imported += get - give;
-            }
-            left -= moved;
-        }
-        for (PowerNetwork n : group) {
-            n.finish(total > EPS);
-            n.transferred = lineLimit - left;
-        }
-    }
-
-    private static double sum(List<PowerNetwork> group, ToDoubleFunction<PowerNetwork> f) {
-        double s = 0;
-        for (PowerNetwork n : group) s += f.applyAsDouble(n);
-        return s;
+        this.microwave = !poles.isEmpty() && poles.getFirst().microwave();
+        this.loss = poles.stream().mapToDouble(p -> p.machine.loss()).max().orElse(0);
     }
 
     /** Lê o que cada peça pode dar ou receber e atende a própria rede com os próprios geradores. */
-    private void begin() {
+    void begin() {
         demand = requested;
         requested = 0;
         beltDemand = beltRequested;
@@ -205,34 +105,36 @@ final class PowerNetwork {
         discharged = 0;
         charged = 0;
         imported = 0;
+        transferred = 0;
+        wireless = 0;
     }
 
     /** kW que os fios ainda aguentam: cada kW que entra na rede (gerado, descarregado ou recebido) conta uma vez. */
-    private double headroom() {
+    double headroom() {
         return Math.max(0, limit - generated - discharged - Math.max(0, imported));
     }
 
-    private double surplus() {
+    double surplus() {
         return Math.min(Math.max(0, capacity - generated), headroom());
     }
 
-    private double lack() {
+    double lack() {
         return Math.min(Math.max(0, demand - supplied), headroom());
     }
 
-    private double beltLack() {
+    double beltLack() {
         return Math.min(Math.max(0, beltDemand - beltKw), headroom());
     }
 
-    private double spareReserve() {
+    double spareReserve() {
         return Math.min(Math.max(0, reserve - discharged), headroom());
     }
 
-    private double spareRoom() {
+    double spareRoom() {
         return Math.min(Math.max(0, room - charged), headroom());
     }
 
-    private void finish(boolean anySource) {
+    void finish(boolean anySource) {
         if (beltDemand > EPS) beltShare = Math.min(1, beltKw / beltDemand);
         if (!anySource) satisfaction = 0;
         else if (demand <= EPS) satisfaction = 1;

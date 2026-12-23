@@ -2,8 +2,8 @@
   { "id": "coleta_manual", "name": "Coleta manual", "kind": "producao", "tier": 1, "categories": ["coleta_manual"], "startUnlocked": true, "virtual": true },
 
   { "id": "mineradora", "name": "Mineradora", "kind": "producao", "tier": 1, "categories": ["mineracao"], "speed": 1.0, "width": 2, "height": 2, "cost": { "minerio_ferro": 10, "madeira": 5 }, "fuel": { "carvao": 20, "madeira": 8 } },
-  { "id": "mineradora_2", "name": "Mineradora II", "kind": "producao", "tier": 3, "categories": ["mineracao"], "speed": 2.0, "width": 2, "height": 2, "power": 180, "cost": { "engrenagem": 10, "placa_ferro": 20 } },
-  { "id": "mineradora_3", "name": "Mineradora III", "kind": "producao", "tier": 5, "categories": ["mineracao"], "speed": 3.0, "width": 2, "height": 2, "power": 300, "cost": { "processador": 5, "engrenagem": 20 } },
+  { "id": "mineradora_2", "name": "Mineradora II", "kind": "producao", "tier": 3, "categories": ["mineracao", "mineracao_pesada"], "speed": 2.0, "width": 2, "height": 2, "power": 180, "cost": { "engrenagem": 10, "placa_ferro": 20 } },
+  { "id": "mineradora_3", "name": "Mineradora III", "kind": "producao", "tier": 5, "categories": ["mineracao", "mineracao_pesada"], "speed": 3.0, "width": 2, "height": 2, "power": 300, "cost": { "processador": 5, "engrenagem": 20 } },
   { "id": "fornalha", "name": "Fornalha", "kind": "producao", "tier": 1, "categories": ["fundicao"], "width": 2, "height": 2, "cost": { "minerio_ferro": 5, "madeira": 5 } },
   { "id": "trefiladora", "name": "Trefiladora", "kind": "producao", "tier": 2, "categories": ["trefilacao"], "width": 2, "height": 2, "cost": { "placa_ferro": 15, "madeira": 5 }, "fuel": { "carvao": 20, "madeira": 8 } },
   { "id": "montadora_1", "name": "Montadora I", "kind": "producao", "tier": 3, "categories": ["montagem"], "width": 3, "height": 3, "power": 150, "cost": { "placa_ferro": 30, "placa_cobre": 10 } },
@@ -21,6 +21,8 @@
   { "id": "subestacao", "name": "Subestação", "kind": "energia", "tier": 3, "categories": [], "width": 3, "height": 3, "role": "substation", "wire": 120, "supply": 3, "limit": 100000, "cost": { "placa_ferro": 40, "circuito": 20, "fio_cobre": 60 } },
   { "id": "turbina_gas", "name": "Turbina a Gás", "kind": "energia", "tier": 3, "categories": [], "width": 3, "height": 3, "role": "generator", "power": 2400, "fuel": { "metano": 0.4 }, "cost": { "placa_ferro": 40, "engrenagem": 20, "circuito": 10 } },
   { "id": "gerador_combustivel", "name": "Gerador a Combustível", "kind": "energia", "tier": 4, "categories": [], "width": 2, "height": 2, "role": "generator", "power": 3000, "fuel": { "combustivel_refinado": 1.0 }, "cost": { "engrenagem": 20, "circuito": 20, "placa_ferro": 30 } },
+  { "id": "usina_nuclear", "name": "Usina Nuclear", "kind": "energia", "tier": 4, "categories": [], "width": 4, "height": 4, "role": "generator", "power": 12000, "fuel": { "combustivel_nuclear": 240 }, "coolant": { "agua": 40 }, "waste": { "combustivel_nuclear": "combustivel_usado" }, "cost": { "placa_ferro": 80, "circuito": 40, "processador": 20 } },
+  { "id": "estacao_microondas", "name": "Estação de Micro-ondas", "kind": "energia", "tier": 5, "categories": [], "width": 4, "height": 4, "role": "microwave", "wire": 1200, "limit": 1000000, "loss": 0.15, "cost": { "processador": 30, "polimero": 40, "fio_cobre": 60 } },
   { "id": "usina_fusao", "name": "Usina de Fusão", "kind": "energia", "tier": 5, "categories": [], "width": 4, "height": 4, "role": "generator", "power": 30000, "fuel": { "nucleo_fusao": 300 }, "cost": { "processador": 50, "material_quantico": 20, "polimero": 50 } },
   { "id": "acumulador", "name": "Acumulador", "kind": "energia", "tier": 3, "categories": [], "width": 2, "height": 2, "role": "accumulator", "power": 300, "capacity": 5000, "cost": { "placa_ferro": 10, "placa_cobre": 10, "enxofre": 5 } },
   { "id": "tubulacao", "name": "Tubulação", "kind": "fluidos", "tier": 1, "categories": [], "role": "pipe", "capacity": 100, "cost": { "minerio_ferro": 1 } },
@@ -34,6 +36,7 @@
   { "id": "refinaria_2", "name": "Refinaria II", "kind": "quimica", "tier": 4, "categories": ["refino", "craqueamento"], "speed": 1.5, "width": 5, "height": 5, "power": 600, "cost": { "circuito": 20, "placa_ferro": 50 } },
   { "id": "planta_quimica", "name": "Planta Química", "kind": "quimica", "tier": 3, "categories": ["quimica"], "width": 3, "height": 3, "power": 200, "cost": { "placa_ferro": 30, "placa_cobre": 15 } },
   { "id": "eletrolisador", "name": "Eletrolisador", "kind": "quimica", "tier": 3, "categories": ["eletrolise"], "width": 3, "height": 3, "power": 500, "cost": { "circuito": 10, "placa_cobre": 20 } },
+  { "id": "centrifuga", "name": "Centrífuga", "kind": "quimica", "tier": 4, "categories": ["enriquecimento"], "width": 3, "height": 3, "power": 800, "cost": { "placa_ferro": 40, "circuito": 30, "processador": 5 } },
   { "id": "camara_plasma", "name": "Câmara de Plasma", "kind": "quimica", "tier": 5, "categories": ["plasma"], "width": 4, "height": 4, "power": 1500, "cost": { "processador": 10, "polimero": 20 } },
 
   { "id": "esteira", "name": "Esteira", "kind": "logistica", "tier": 1, "categories": [], "role": "belt", "power": 2, "boost": 0.25, "cost": { "minerio_ferro": 1 } },
