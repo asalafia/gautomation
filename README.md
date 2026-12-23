@@ -312,6 +312,23 @@ O mundo é salvo em `saves/gautomation.mv.db` (H2 em arquivo; o schema é versio
 
 O estado vai como JSON (`WorldState`, com `formatVersion`): ao mudar o formato, incremente a versão e trate a conversão ao carregar.
 
+## Ritmo do jogo
+
+`python tools/ritmo/ritmo.py` simula uma pessoa jogando sozinha do zero à última meta com os números de `data/base`, em dois
+perfis, e mostra a duração de cada tier e o que segura o jogador (`--detalhe` lista cada pesquisa e as máquinas). Rode depois
+de mexer em custos, tempos ou metas; `--escala=1,2,2,3,3` experimenta multiplicar os custos por tier sem mudar os dados.
+
+É um modelo da economia, não do mapa: ignora a vazão das esteiras e tubos e resume distância e desenho da fábrica em segundos
+por máquina (`PERFIS`, no início do arquivo, são suposições). Serve para comparar tiers; os minutos reais tendem a ser mais.
+
+| Perfil | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Tier 5 | Total |
+|---|---|---|---|---|---|---|
+| Experiente | 0h20 | 0h22 | 0h42 | 0h44 | 1h04 | 3h14 |
+| Iniciante | 1h04 | 0h35 | 1h35 | 1h50 | 2h02 | 7h08 |
+
+Ao ajustar: pesquisas que liberam máquinas custam menos que as melhorias e as metas do mesmo tier, que são o motivo para ampliar
+a fábrica. A madeira só se coleta à mão, então aumentar o custo dela vira tempo de clique.
+
 ## Testes de tela
 
 `python tools/uitest/energia.py`, `python tools/uitest/logistica.py`, `python tools/uitest/transmissao.py`, `python tools/uitest/nuclear.py`, `python tools/uitest/dono.py`, `python tools/uitest/admin.py` e `python tools/uitest/metas.py` jogam pelo navegador (Playwright com o Chrome instalado) num servidor e

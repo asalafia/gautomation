@@ -1,12 +1,12 @@
 [
   { "id": "base_operacoes", "name": "Base de Operações", "tier": 1, "deliver": { "minerio_ferro": 100, "minerio_cobre": 50, "carvao": 100, "madeira": 50 },
     "effects": [ { "type": "backpack_capacity", "value": 0.25 } ], "description": "As primeiras matérias-primas. Dá para começar à mão, mas uma mineradora ajuda." },
-  { "id": "metalurgia", "name": "Metalurgia a Vapor", "tier": 2, "deliver": { "placa_ferro": 200, "placa_cobre": 200, "vapor": 500 },
+  { "id": "metalurgia", "name": "Metalurgia a Vapor", "tier": 2, "deliver": { "placa_ferro": 800, "placa_cobre": 800, "vapor": 2000 },
     "effects": [ { "type": "fuel_efficiency", "value": 0.1 } ], "description": "Placas por esteira e vapor por tubo, direto no Núcleo." },
-  { "id": "era_componentes", "name": "Era dos Componentes", "tier": 3, "deliver": { "engrenagem": 200, "circuito": 200, "acido_sulfurico": 300 },
+  { "id": "era_componentes", "name": "Era dos Componentes", "tier": 3, "deliver": { "engrenagem": 1200, "circuito": 1200, "acido_sulfurico": 1800 },
     "effects": [ { "type": "processing_speed", "value": 0.1 } ], "description": "Montagem elétrica e química trabalhando juntas." },
-  { "id": "industria_avancada", "name": "Indústria Avançada", "tier": 4, "deliver": { "polimero": 200, "processador": 100, "combustivel_refinado": 500 },
+  { "id": "industria_avancada", "name": "Indústria Avançada", "tier": 4, "deliver": { "polimero": 1800, "processador": 900, "combustivel_refinado": 4500 },
     "effects": [ { "type": "belt_speed", "value": 0.25 } ], "description": "As cadeias longas do petróleo e da eletrônica." },
-  { "id": "era_fusao", "name": "Era da Fusão", "tier": 5, "deliver": { "material_quantico": 50, "nucleo_fusao": 10 },
+  { "id": "era_fusao", "name": "Era da Fusão", "tier": 5, "deliver": { "material_quantico": 400, "nucleo_fusao": 80 },
     "effects": [ { "type": "extraction_speed", "value": 0.25 }, { "type": "processing_speed", "value": 0.15 } ], "description": "O objetivo final. Depois dela, a fábrica continua." }
 ]

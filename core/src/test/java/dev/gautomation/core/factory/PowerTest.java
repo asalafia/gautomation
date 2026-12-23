@@ -596,9 +596,11 @@ class PowerTest {
         WorldState s = w.snapshot();
         List<String> all = new java.util.ArrayList<>(DATA.techs().keySet());
         all.removeAll(List.of("energia_nuclear", "microondas"));
+        var stock = new java.util.HashMap<>(DATA.techs().get("energia_nuclear").cost());
+        stock.put("engrenagem", 1000);
+        stock.merge("placa_ferro", 1000, Integer::sum);
         w.restore(new WorldState(s.formatVersion(), s.tick(), s.seed(), s.buildings(), s.nextBuildingId(), s.states(),
-                new ResearchState(all, null, null, java.util.Map.of("engrenagem", 1000, "placa_ferro", 1000, "circuito", 300,
-                        "processador", 50, "acido_sulfurico", 200))));
+                new ResearchState(all, null, null, stock)));
         int[] spot = null;
         for (int cx = 6; cx < 40 && spot == null; cx++) {
             for (var d : w.map().chunk(cx, 0).deposits()) {
