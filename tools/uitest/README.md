@@ -23,7 +23,7 @@ ao mesmo tempo).
   rede funcionando. Chegar à energia jogando levaria horas, então o teste edita o save entre as etapas
   (pesquisa feita, material, vapor no tanque).
 - `logistica.py`: no sandbox, divisor com filtro (escolha na inspeção) e esteira subterrânea passando por
-  baixo de uma fornalha (prévia, inspeção da entrada, da saída e de uma peça sem par).
+  baixo de uma fornalha (prévia, inspeção da entrada, da saída e de uma peça sem par), e esteira energizada.
 - `metas.py`: entrega parcial e completa da primeira meta, nível e recompensa (estoque posto pelo save).
 - `transmissao.py`: no sandbox, subestações, torre e uma rede de postes recebendo energia pela linha.
 - `ui.py`: login, escolher ferramenta, construir numa posição do mapa, inspecionar.

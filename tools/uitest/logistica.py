@@ -55,6 +55,17 @@ try:
         check(ui.place("esteira_subterranea", 12, 11, rotation=1), "uma peça sozinha: " + repr(ui.last_hint))
         pg.keyboard.press("Escape")
         check("Sem par" in ui.inspect(12, 11), "peça sozinha: sem par")
+
+        # esteira energizada: o motor do sandbox dá potência sem combustível
+        check(ui.place("esteira", 9, 6, rotation=1), "constrói uma esteira")
+        pg.keyboard.press("Escape")
+        text = ui.inspect(9, 6)
+        check("Velocidade: 2,0 tiles/s" in text and "25% mais rápido" in text, "sem poste: velocidade normal: " + repr(text))
+        check(ui.place("poste", 10, 7), "poste ao lado: " + repr(ui.last_hint))
+        check(ui.place("motor_vapor", 11, 7), "motor na área do poste: " + repr(ui.last_hint))
+        text = ui.inspect(9, 6, shot="33-esteira-energizada.png")
+        check("Velocidade: 2,5 tiles/s" in text and "Energizada: +25%" in text, "com energia: " + repr(text))
+        check("Esteiras: 1 na área" in ui.inspect(10, 7), "o poste conta a esteira")
         ui.close()
         bad = [e for e in ui.errors if "/api/auth/me" not in e and "401" not in e]
         check(not bad, "sem erros no console: " + str(bad))

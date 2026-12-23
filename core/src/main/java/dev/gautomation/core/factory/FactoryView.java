@@ -35,12 +35,14 @@ public record FactoryView(long tick, List<MachineView> machines, List<BeltView> 
      * @param linked       rede de postes: se está ligada a uma linha de alta tensão
      * @param transfer     linha: kW que ela leva; rede de postes: kW recebidos da linha (negativo = enviados)
      * @param locals       linha: redes de postes ligadas a ela
+     * @param belts        esteiras que a rede pode acelerar
+     * @param beltKw       kW que elas estão usando, da sobra dos geradores
      */
     public record PowerInfo(double machineKw, boolean connected, double satisfaction, double load, double capacity,
                             double demand, double supplied, int poles, int consumers, int generators,
                             double reserve, double charging, double stored, double storage, int accumulators,
                             double flow, double limit, boolean highVoltage, boolean linked, double transfer,
-                            int locals) {}
+                            int locals, int belts, double beltKw) {}
 
     /** Tubo ou tanque. @param fill fração ocupada da rede dele (0..1); fluid null se vazia */
     public record PipeView(long id, String fluid, double fill) {}
@@ -52,7 +54,7 @@ public record FactoryView(long tick, List<MachineView> machines, List<BeltView> 
      * @param fluid       fluido da rede (tubo, tanque) ou que passa (bomba, válvula)
      * @param amount      fluido na rede
      * @param networkSize peças da rede
-     * @param flow        unidades por segundo que passam (bomba, válvula)
+     * @param flow        unidades por segundo que passam (bomba, válvula) ou tiles por segundo (esteira)
      * @param fuelTypes   combustíveis que a máquina aceita (vazio se não queima nada)
      * @param fuel        combustível guardado
      * @param fuelSeconds segundos de trabalho que o combustível ainda dá (num gerador, a plena carga)

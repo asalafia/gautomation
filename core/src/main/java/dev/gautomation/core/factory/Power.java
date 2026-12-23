@@ -67,6 +67,17 @@ final class Power {
         return n.satisfaction;
     }
 
+    /**
+     * Uma esteira pede {@code kw} para andar mais rápido (0 = não pede agora). Só recebe o que sobra nos geradores.
+     * Devolve a fração que a rede consegue dar (0 = sem sobra, ou fora de qualquer rede).
+     */
+    double drawOptional(Entity e, double kw) {
+        PowerNetwork n = of(e);
+        if (n == null) return 0;
+        n.beltRequested += kw;
+        return n.beltShare;
+    }
+
     /** Fração que a rede da máquina daria agora, sem pedir nada. */
     double satisfaction(Entity e) {
         PowerNetwork n = of(e);
@@ -119,6 +130,7 @@ final class Power {
         List<Entity> consumers = new ArrayList<>();
         List<Generator> generators = new ArrayList<>();
         List<Accumulator> accumulators = new ArrayList<>();
+        int belts = 0;
         LinkedHashSet<Entity> reached = new LinkedHashSet<>();
         for (Pole p : members) {
             if (!p.supplies()) continue;
@@ -127,10 +139,12 @@ final class Power {
                 if (e instanceof Generator g) generators.add(g);
                 else if (e instanceof Accumulator a) accumulators.add(a);
                 else if (e.machine.usesPower()) consumers.add(e);
+                else if (e.machine.isBoostable()) belts++;
                 else reached.remove(e);
             }
         }
         PowerNetwork n = new PowerNetwork(members, consumers, generators, accumulators);
+        n.belts = belts;
         for (Pole p : members) map.put(p, n);
         for (Entity e : reached) map.put(e, n);
         return n;

@@ -35,6 +35,7 @@ public final class Factory {
     private final Fluids fluids = new Fluids(this);
     private final Power power = new Power(this);
     private long topology;
+    private long now;
 
     public Factory(GameData data, Buildings buildings, WorldMap map, Research research) {
         this.data = data;
@@ -64,6 +65,11 @@ public final class Factory {
     /** Muda a cada construção colocada ou removida; as entidades usam para refazer o cache de vizinhos. */
     long topology() {
         return topology;
+    }
+
+    /** Número do tick da fábrica em andamento. */
+    long now() {
+        return now;
     }
 
     Entity at(int x, int y) {
@@ -128,6 +134,7 @@ public final class Factory {
     }
 
     public void tick() {
+        now++;
         power.tick();
         for (Entity e : entities.values()) e.tick();
         core.tick();
@@ -252,6 +259,10 @@ public final class Factory {
             return new FactoryView.Inspect(id, m.id(), m.role(), null, null, List.of(), Map.of(), Map.of(), 0, 0, List.of(),
                     0, fluid, 0, 0, f.flow());
         }
+        if (e instanceof Belt belt) {
+            return new FactoryView.Inspect(id, m.id(), m.role(), null, null, List.of(), Map.of(), Map.of(), belt.powered(), 0,
+                    belt.items(), 0, null, 0, 0, belt.speedPerTick() * TICKS_PER_SECOND, List.of(), Map.of(), 0, powerInfo(e));
+        }
         if (e != null) {
             BuildingState st = e.save();
             return new FactoryView.Inspect(id, m.id(), m.role(), null, null, List.of(), Map.of(), Map.of(), 0, 0, st.items(), 0,
@@ -262,19 +273,20 @@ public final class Factory {
     }
 
     private FactoryView.PowerInfo powerInfo(Entity e) {
-        boolean grid = e instanceof Generator || e instanceof Pole || e instanceof Accumulator;
+        boolean grid = e instanceof Generator || e instanceof Pole || e instanceof Accumulator || e.machine.isBoostable();
         if (!grid && !(e.machine.usesPower() && !research.unlockAll())) return null;
         PowerNetwork n = power.of(e);
         double kw = e.machine.power();
         double load = e instanceof Generator g ? g.load() : 0;
         double flow = e instanceof Accumulator a ? a.flow() : 0;
         if (n == null) return new FactoryView.PowerInfo(kw, false, 0, load, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, false, false, 0, 0);
+                0, false, false, 0, 0, 0, 0);
         return new FactoryView.PowerInfo(kw, true, round(n.satisfaction), round(load), round(n.offered), round(n.demand),
                 round(n.supplied), n.poles.size(), n.consumers.size(), n.generators.size(), round(n.reserve),
                 round(n.charging), Math.round(n.stored()), n.storage(), n.accumulators.size(), round(flow),
                 n.limit == Double.MAX_VALUE ? 0 : n.limit, n.highVoltage, n.line != null,
-                round(n.highVoltage ? n.transferred : n.imported), n.locals.size());
+                round(n.highVoltage ? n.transferred : n.imported), n.locals.size(),
+                n.belts, round(n.beltKw));
     }
 
     private static double round(double v) {

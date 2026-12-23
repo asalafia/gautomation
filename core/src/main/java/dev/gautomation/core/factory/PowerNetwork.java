@@ -15,7 +15,8 @@ import java.util.function.ToDoubleFunction;
  *   <li>a sobra deles cobre a falta das outras redes da linha;</li>
  *   <li>os acumuladores cobrem o que ainda falta, primeiro na própria rede e depois nas outras;</li>
  *   <li>se ainda falta, as máquinas da rede desaceleram na mesma proporção ({@link #satisfaction});</li>
- *   <li>o que sobra nos geradores carrega os acumuladores, na mesma ordem.</li>
+ *   <li>a sobra dos geradores acelera as esteiras, que nunca tiram energia das máquinas nem dos acumuladores;</li>
+ *   <li>o que ainda sobra nos geradores carrega os acumuladores, na mesma ordem.</li>
  * </ol>
  * Só a thread do tick usa.
  */
@@ -35,6 +36,13 @@ final class PowerNetwork {
     PowerNetwork line;
     /** Linha de alta tensão: as redes de postes ligadas a ela. */
     final List<PowerNetwork> locals = new ArrayList<>();
+
+    /** Esteiras na área da rede; o que pediram neste tick, no anterior, o que recebem e a fração do pedido. */
+    int belts;
+    double beltRequested;
+    double beltDemand;
+    double beltKw;
+    double beltShare;
 
     /** kW pedidos durante o tick em andamento; vira {@link #demand} no próximo. */
     double requested;
@@ -115,6 +123,30 @@ final class PowerNetwork {
             }
             left -= moved;
         }
+        // esteiras: só a sobra dos geradores, da própria rede e depois das outras
+        from = sum(group, PowerNetwork::surplus);
+        for (PowerNetwork n : group) {
+            double own = n.surplus();
+            boolean any = Math.min(n.headroom(), own + Math.min(left, from - own)) > EPS;
+            n.beltShare = any ? 1 : 0;   // para quem está vazia agora; com pedido, vale a conta do fim
+        }
+        for (PowerNetwork n : group) {
+            double b = Math.min(n.surplus(), n.beltDemand);
+            n.generated += b;
+            n.beltKw += b;
+        }
+        from = sum(group, PowerNetwork::surplus);
+        to = sum(group, PowerNetwork::beltLack);
+        moved = Math.min(left, Math.min(from, to));
+        if (moved > EPS) {
+            for (PowerNetwork n : group) {
+                double give = moved * n.surplus() / from, get = moved * n.beltLack() / to;
+                n.generated += give;
+                n.beltKw += get;
+                n.imported += get - give;
+            }
+            left -= moved;
+        }
         // o que ainda sobra nos geradores carrega acumuladores: a própria rede, depois as outras
         for (PowerNetwork n : group) {
             double c = Math.min(n.surplus(), n.room);
@@ -149,6 +181,9 @@ final class PowerNetwork {
     private void begin() {
         demand = requested;
         requested = 0;
+        beltDemand = beltRequested;
+        beltRequested = 0;
+        beltKw = 0;
         avail = new double[generators.size()];
         capacity = 0;
         for (int i = 0; i < avail.length; i++) {
@@ -185,6 +220,10 @@ final class PowerNetwork {
         return Math.min(Math.max(0, demand - supplied), headroom());
     }
 
+    private double beltLack() {
+        return Math.min(Math.max(0, beltDemand - beltKw), headroom());
+    }
+
     private double spareReserve() {
         return Math.min(Math.max(0, reserve - discharged), headroom());
     }
@@ -194,6 +233,7 @@ final class PowerNetwork {
     }
 
     private void finish(boolean anySource) {
+        if (beltDemand > EPS) beltShare = Math.min(1, beltKw / beltDemand);
         if (!anySource) satisfaction = 0;
         else if (demand <= EPS) satisfaction = 1;
         else satisfaction = Math.min(1, supplied / demand);

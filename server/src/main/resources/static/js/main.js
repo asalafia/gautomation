@@ -410,6 +410,7 @@ function renderInspect(msg) {
       const count = {};
       for (const it of msg.items) count[it.item] = (count[it.item] || 0) + 1;
       html += `<div class="row">Levando: ${amounts(count, "nada")}</div>`;
+      if (msg.kind === "belt") html += beltPowerHtml(msg);
       if (msg.kind === "splitter") html += `<div class="row muted">Distribui os itens entre as saídas da frente.</div>`;
       if (msg.kind === "filter") {
         renderFilterChoice(recipeBox, msg);
@@ -431,6 +432,18 @@ function energyText(kj) {
 }
 
 const kwText = kw => Math.abs(kw) >= 10000 ? `${(kw / 1000).toFixed(1).replace(".", ",").replace(",0", "")} MW` : `${Math.round(kw)} kW`;
+
+/** Velocidade da esteira e o bônus da energia. */
+function beltPowerHtml(msg) {
+  const boost = (game.machines[msg.machine] || {}).boost || 0, p = msg.power;
+  let html = `<div class="row">Velocidade: ${msg.flow.toFixed(1).replace(".", ",")} tiles/s</div>`;
+  if (!boost || !p) return html;
+  const max = Math.round(boost * 100), now = Math.round(boost * msg.progress * 100);
+  if (!p.connected) return html + `<div class="row muted">Na área de um poste com energia sobrando, anda ${max}% mais rápido.</div>`;
+  html += `<div class="row"><span class="dot" style="background:${now ? "#4ad0e0" : "#8b94a3"}"></span>` +
+      (now ? `Energizada: +${now}%${now < max ? ` <span class="muted">de +${max}%</span>` : ""}` : "Sem energia sobrando: velocidade normal") + `</div>`;
+  return html + `<div class="row muted">Usa até ${p.machineKw} kW, só da sobra dos geradores.</div>`;
+}
 
 /** Limite dos fios e ligação com a alta tensão. */
 function wiresHtml(p) {
@@ -483,6 +496,7 @@ function powerHtml(msg) {
     html += `<div class="row">Acumuladores: ${energyText(p.stored)} de ${energyText(p.storage)}` +
         `<span class="muted">${dir}</span></div>`;
   }
+  if (p.belts) html += `<div class="row">Esteiras: ${p.belts} na área <span class="muted">· usando ${kwText(p.beltKw)} da sobra</span></div>`;
   html += wiresHtml(p);
   if (!p.generators && !p.linked && !p.highVoltage) html += `<div class="row muted">Nenhum gerador na rede: ponha um motor a vapor na área de um poste.</div>`;
   return html;
@@ -1127,7 +1141,8 @@ function drawBelt(b, s, now) {
     ctx.rect(-s / 2, -s / 2, s, s);
     ctx.clip();
     const m = game.machines[b.machine] || {};
-    const tilesPerSecond = 2 * (m.speed || 1);
+    const st = game.factory.belts.get(b.id);
+    const tilesPerSecond = st ? st.speed * game.tps : 2 * (m.speed || 1);
     const phase = (now / 1000 * tilesPerSecond) % 0.5;
     ctx.strokeStyle = "rgba(201,184,58,.45)";
     ctx.lineWidth = Math.max(1, s * 0.06);
@@ -1267,6 +1282,7 @@ function inPoleSupply(x, y, w, h) {
 /** Ferramenta ou seleção que pede para ver as áreas dos postes. */
 function showsPowerAreas() {
   const tool = game.tool && game.machines[game.tool];
+  if (tool && tool.boost) return false;   // energia opcional: não polui a tela ao construir esteiras
   if (tool && (tool.role === "pole" || tool.role === "substation" || tool.power > 0)) return true;
   const sel = game.selected !== null && game.buildings.get(game.selected);
   return !!(sel && (isPole(sel.machine) || isSubstation(sel.machine) || (game.machines[sel.machine] || {}).power > 0));
@@ -1368,6 +1384,7 @@ function powerHint(machineId, x, y, w, h) {
     return dist.d <= Math.min(m.wire, dist.wire) ? ` · liga à linha (a ${Math.round(dist.d)} tiles)`
         : ` · fora do alcance da linha mais próxima (${Math.round(dist.d)} de ${m.wire} tiles)`;
   }
+  if (m.boost) return inPoleSupply(x, y, w, h) ? ` · na área de um poste: até +${Math.round(m.boost * 100)}% de velocidade` : "";
   if (m.power > 0 && !inPoleSupply(x, y, w, h)) {
     return m.role === "generator" || m.role === "accumulator" ? " · fora da área de postes"
         : " · sem energia aqui: ponha um poste perto";
@@ -1706,6 +1723,7 @@ function initBuildTools(data) {
           (game.extractable[m.id].size ? " · fica sobre uma jazida" : "") +
           (m.role === "generator" ? ` · gera até ${m.power} kW`
               : m.role === "accumulator" ? ` · guarda ${m.capacity / 1000} MJ, até ${m.power} kW`
+              : m.boost ? ` · +${Math.round(m.boost * 100)}% de velocidade com ${m.power} kW (opcional)`
               : m.power > 0 ? ` · consome ${m.power} kW` : "") +
           (m.role === "pole" ? ` · liga postes a até ${m.wire} tiles, abastece ${2 * m.supply + 1}x${2 * m.supply + 1}`
               : m.role === "tower" || m.role === "substation" ? ` · alta tensão: liga a até ${m.wire} tiles` +

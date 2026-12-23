@@ -145,8 +145,12 @@ plena carga. O Reator de Fusão continua sendo quem fabrica os núcleos (e conso
 
 - **Quem usa energia:** as máquinas com `power` (kW) em `machines.json`. São a Montadora I e II, as
   refinarias, a planta química, o eletrolisador, as mineradoras II e III, as câmaras de plasma e
-  quântica e o reator de fusão. A mineradora e a fornalha do começo, as esteiras, os tubos, os baús e o
-  laboratório não usam.
+  quântica e o reator de fusão. A mineradora e a fornalha do começo, os tubos, os baús e o
+  laboratório não usam. Nas esteiras é opcional.
+- **Esteiras energizadas** (`power` e `boost`): uma esteira na área de um poste anda mais rápido: +25% na básica e
+  na junção, +50% na II e na III, +75% na expressa e na subterrânea, com 2 a 8 kW cada. Só usam a sobra dos
+  geradores: nunca desaceleram máquinas nem gastam os acumuladores, e vazias não consomem. Sem energia, andam na
+  velocidade normal. Numa linha, a vazão é a do trecho mais lento: ponha postes ao longo dela toda.
 - **Postes:** ligam-se a outros postes a até `wire` tiles (7,5, entre centros) e abastecem um quadrado
   de raio `supply` (2, ou seja 5x5) em volta. Uma máquina com algum tile nessa área fica ligada. Postes
   ligados formam uma rede; uma máquina que duas redes alcançam fica numa só.

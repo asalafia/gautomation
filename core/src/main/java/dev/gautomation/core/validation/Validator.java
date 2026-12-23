@@ -125,8 +125,11 @@ public final class Validator {
                 if (m.isAccumulator() && (m.power() <= 0 || m.capacity() <= 0)) {
                     issues.add(Issue.error("acumulador-invalido", "Acumulador '" + m.id() + "' precisa de power > 0 e capacity > 0 (kJ)"));
                 }
-                if (m.power() > 0 && m.role() != null && !m.isGenerator() && !m.isAccumulator()) {
+                if (m.power() > 0 && m.role() != null && !m.isGenerator() && !m.isAccumulator() && !m.isBoostable()) {
                     issues.add(Issue.warning("energia-ignorada", "Máquina '" + m.id() + "': só produtoras usam energia; o power dela é ignorado"));
+                }
+                if (m.boost() < 0 || (m.boost() > 0 && !m.isBoostable())) {
+                    issues.add(Issue.warning("boost-ignorado", "Máquina '" + m.id() + "': boost só vale em esteiras com power > 0"));
                 }
                 if (m.role() != null && java.util.Set.of("storage", "pipe", "tank").contains(m.role()) && m.capacity() <= 0) {
                     issues.add(Issue.error("capacidade-invalida", "Máquina '" + m.id() + "': papel '" + m.role()

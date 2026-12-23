@@ -31,6 +31,8 @@ import java.util.Map;
  * @param tunnel        esteira ou tubo subterrâneo: quantos tiles pode passar por baixo até a outra ponta.
  *                      0 = peça comum
  * @param limit         poste, torre ou subestação: kW que a rede dela leva no máximo; o excesso não passa. 0 = sem limite
+ * @param boost         esteira: velocidade a mais quando recebe {@code power} kW da rede (0.25 = +25%). A energia é
+ *                      opcional: sem ela, a esteira anda na velocidade normal
  */
 public record Machine(
         String id,
@@ -51,7 +53,8 @@ public record Machine(
         double wire,
         int supply,
         int tunnel,
-        double limit) {
+        double limit,
+        double boost) {
 
     /** Maior lado permitido, em tiles. Uma máquina cobre no máximo 2x2 chunks. */
     public static final int MAX_SIZE = 16;
@@ -74,14 +77,14 @@ public record Machine(
                    boolean startUnlocked, boolean virtual, int width, int height, String role, int capacity,
                    Map<String, Integer> cost, Map<String, Double> fuel) {
         this(id, name, kind, tier, categories, speed, startUnlocked, virtual, width, height, role, capacity, cost, fuel,
-                0, 0, 0, 0, 0);
+                0, 0, 0, 0, 0, 0);
     }
 
     public Machine(String id, String name, String kind, int tier, List<String> categories, double speed,
                    boolean startUnlocked, boolean virtual, int width, int height, String role, int capacity,
                    Map<String, Integer> cost, Map<String, Double> fuel, double power, double wire, int supply) {
         this(id, name, kind, tier, categories, speed, startUnlocked, virtual, width, height, role, capacity, cost, fuel,
-                power, wire, supply, 0, 0);
+                power, wire, supply, 0, 0, 0);
     }
 
     public boolean isGenerator() {
@@ -99,6 +102,11 @@ public record Machine(
 
     public boolean isAccumulator() {
         return "accumulator".equals(role);
+    }
+
+    /** Esteira que anda mais rápido com energia. */
+    public boolean isBoostable() {
+        return "belt".equals(role) && power > 0 && boost > 0;
     }
 
     /** Consome energia da rede: uma produtora (sem papel) com {@code power}. */
